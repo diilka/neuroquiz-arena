@@ -896,7 +896,7 @@ class GameRoom:
                 await self.broadcast_snapshot()
 
             pack = await generate_sigame_pack(
-                request=req,
+                req=req,
                 api_key=api_key,
                 on_progress=on_progress,
             )
@@ -1838,23 +1838,28 @@ class GameRoom:
             return False, "Пустой ответ."
 
         api_key = self._get_effective_ai_key()
-        if api_key:
-            try:
-                from backend.ai.judge import judge_player_answer
+        try:
+            from backend.ai.judge import judge_player_answer
 
-                res = await judge_player_answer(
-                    question_text=question_text,
-                    correct_answer=correct_answer,
-                    accepted_answers=accepted_answers,
-                    rejected_answers=rejected_answers,
-                    player_answer=player_answer,
-                    api_key=api_key,
-                    model_id=self.judge_model_id or settings.default_openrouter_model,
-                    is_appeal=is_appeal,
-                )
-                return bool(res.is_correct), res.reason
-            except Exception as exc:
-                logger.warning("AI judge failed, falling back to string match: %s", exc)
+            probe_q = QuestionItem(
+                id="judge_probe",
+                base_price=100,
+                price=100,
+                question_text=question_text,
+                answer=correct_answer,
+                accepted_answers=accepted_answers,
+                rejected_answers=rejected_answers,
+            )
+            ok, reason = await judge_player_answer(
+                question=probe_q,
+                raw_answer=player_answer,
+                api_key=api_key,
+                model_id=self.judge_model_id or settings.default_openrouter_model,
+                is_appeal=is_appeal,
+            )
+            return bool(ok), str(reason)
+        except Exception as exc:
+            logger.warning("AI judge failed, falling back to string match: %s", exc)
 
         # Deterministic fallback
         norm = player_answer.strip().lower()
