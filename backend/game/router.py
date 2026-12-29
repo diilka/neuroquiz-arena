@@ -1,0 +1,311 @@
+"""REST API and WebSocket router for Svoya Igra."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from fastapi import (
+    APIRouter,
+    Body,
+    Header,
+    HTTPException,
+    Query,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
+from pydantic import BaseModel
+
+from backend.config import SecretKey, settings
+from backend.game.manager import room_manager
+from backend.game.room import create_demo_pack
+from backend.schemas import GamePack, PackGenerateRequest
+
+logger = logging.getLogger(__name__)
+
+api_router = APIRouter(prefix="/api", tags=["game"])
+ws_router = APIRouter(tags=["ws"])
+
+
+class CreateRoomRequest(BaseModel):
+    player_name: str = ""
+    host_name: str = ""
+    room_password: str = ""
+    password: str | None = None
+    as_human_host: bool | None = None
+    host_mode: str | None = None
+
+
+class JoinRoomRequest(BaseModel):
+    player_name: str
+    password: str | None = ""
+    invite_token: str | None = ""
+    as_spectator: bool = False
+    role: str | None = None
+    existing_session_token: str = ""
+
+
+class ByokRequest(BaseModel):
+    api_key: str = ""
+
+
+@api_router.get("/models")
+async def get_models(q: str = Query(default="")) -> dict[str, Any]:
+    """Return available OpenRouter models and server AI key policy."""
+    models: list[dict[str, Any]] = []
+    try:
+        from backend.ai.models_registry import fetch_openrouter_models
+
+        raw_models = await fetch_openrouter_models(q)
+        models = [
+            m.model_dump() if hasattr(m, "model_dump") else dict(m)
+            for m in raw_models
+        ]
+    except Exception as exc:
+        logger.warning("Failed to fetch OpenRouter models: %s", exc)
+        models = [
+            {
+                "id": settings.default_openrouter_model,
+                "label": settings.default_openrouter_model,
+                "tier": "default",
+                "supports_strict_json": True,
+            }
+        ]
+
+    return {
+        "models": models,
+        "ai_key_policy": settings.ai_key_policy,
+        "server_has_key": bool(settings.openrouter_api_key),
+        "requires_pin": bool(settings.server_key_pin),
+        "default_model": settings.default_openrouter_model,
+    }
+
+
+@api_router.post("/rooms")
+async def create_room(req: CreateRoomRequest) -> dict[str, str]:
+    """Create a new game room and return host credentials + invite token."""
+    room_manager.start_cleanup_loop()
+    effective_name = (req.player_name or req.host_name or "Хост").strip()
+    effective_password = (req.room_password or req.password or "").strip()
+    effective_human_host = (
+        req.as_human_host
+        if req.as_human_host is not None
+        else (req.host_mode == "human")
+    )
+    room, host = room_manager.create_room(
+        player_name=effective_name,
+        room_password=effective_password,
+        as_human_host=effective_human_host,
+    )
+    return {
+        "room_code": room.room_code,
+        "session_token": host.session_token,
+        "player_id": host.player_id,
+        "invite_token": room.invite_token,
+    }
+
+
+@api_router.post("/rooms/{room_code}/join")
+async def join_room(room_code: str, req: JoinRoomRequest) -> dict[str, str]:
+    """Join an existing room via password, QR invite_token, or session reconnect."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    if not room_manager.verify_access(
+        room=room,
+        password=req.password or "",
+        invite_token=req.invite_token or "",
+        existing_session_token=req.existing_session_token,
+    ):
+        raise HTTPException(status_code=403, detail="Неверный пароль комнаты.")
+
+    is_spec = req.as_spectator or (req.role == "spectator")
+    player = room.add_or_reconnect_player(
+        player_name=req.player_name,
+        as_spectator=is_spec,
+        existing_session_token=req.existing_session_token,
+    )
+    return {
+        "room_code": room.room_code,
+        "session_token": player.session_token,
+        "player_id": player.player_id,
+    }
+
+
+@api_router.post("/rooms/{room_code}/ai-key")
+@api_router.post("/rooms/{room_code}/byok")
+async def set_room_ai_key(
+    room_code: str,
+    payload: ByokRequest | None = Body(default=None),
+    x_openrouter_key: str = Header(default="", alias="X-OpenRouter-Key"),
+) -> dict[str, Any]:
+    """Bind and verify a BYOK OpenRouter API key for the room."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    key_val = (x_openrouter_key or (payload.api_key if payload else "")).strip()
+    if not key_val:
+        room.byok_key = None
+        await room.broadcast_snapshot()
+        return {"ok": True, "room_has_byok_key": False}
+
+    secret = SecretKey(key_val)
+    try:
+        from backend.ai.openrouter_client import OpenRouterClient
+
+        client = OpenRouterClient(api_key=secret)
+        valid, detail_msg = await client.verify_key()
+        if not valid:
+            raise HTTPException(
+                status_code=401,
+                detail=detail_msg or "Недействительный ключ OpenRouter.",
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("BYOK key verification error: %s", exc)
+        raise HTTPException(
+            status_code=400, detail=f"Не удалось проверить ключ: {exc}"
+        ) from exc
+
+    room.byok_key = secret
+    await room.broadcast_snapshot()
+    return {"ok": True, "room_has_byok_key": True}
+
+
+@api_router.post("/rooms/{room_code}/generate", status_code=status.HTTP_202_ACCEPTED)
+@api_router.post("/rooms/{room_code}/pack/generate", status_code=status.HTTP_202_ACCEPTED)
+async def generate_pack(
+    room_code: str,
+    req: PackGenerateRequest,
+    x_openrouter_key: str = Header(default="", alias="X-OpenRouter-Key"),
+) -> dict[str, str]:
+    """Start asynchronous AI pack generation for the room."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    override_key = SecretKey(x_openrouter_key.strip()) if x_openrouter_key.strip() else None
+
+    if req.key_mode == "server":
+        if settings.ai_key_policy == "byok_only" and not override_key and not room.byok_key:
+            raise HTTPException(
+                status_code=403,
+                detail="Сервер работает в режиме BYOK-only. Укажите свой OpenRouter ключ.",
+            )
+        if settings.server_key_pin and req.server_pin != settings.server_key_pin:
+            raise HTTPException(
+                status_code=403, detail="Неверный PIN-код для серверного AI-ключа."
+            )
+        if not settings.openrouter_api_key and not override_key and not room.byok_key:
+            raise HTTPException(
+                status_code=400, detail="На сервере не настроен OpenRouter API ключ."
+            )
+    else:
+        if not override_key and not room.byok_key:
+            raise HTTPException(
+                status_code=400, detail="Укажите свой OpenRouter ключ (BYOK)."
+            )
+
+    if override_key:
+        room.byok_key = override_key
+
+    room.start_generation(req, override_key=override_key)
+    await room.broadcast_snapshot()
+    return {"status": "accepted", "room_code": room.room_code}
+
+
+@api_router.post("/rooms/{room_code}/use-demo-pack")
+@api_router.post("/rooms/{room_code}/pack/demo")
+async def use_demo_pack(room_code: str) -> dict[str, Any]:
+    """Load the built-in demonstration pack into the room."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    pack = create_demo_pack()
+    room.load_pack(pack)
+    await room.broadcast_snapshot()
+    await room.broadcast_toast("Демо-пак загружен!", "success")
+    return {"ok": True, "pack_title": pack.title}
+
+
+@api_router.post("/rooms/{room_code}/import-pack")
+@api_router.post("/rooms/{room_code}/pack/import")
+async def import_pack(room_code: str, pack: GamePack) -> dict[str, Any]:
+    """Import a custom JSON GamePack into the room."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    room.load_pack(pack)
+    await room.broadcast_snapshot()
+    await room.broadcast_toast(f"Пак «{pack.title}» импортирован!", "success")
+    return {"ok": True, "pack_title": pack.title}
+
+
+@api_router.get("/rooms/{room_code}/export-pack")
+@api_router.get("/rooms/{room_code}/pack/export")
+async def export_pack(
+    room_code: str,
+    token: str = Query(default=""),
+    x_session_token: str = Header(default="", alias="X-Session-Token"),
+    authorization: str = Header(default="", alias="Authorization"),
+) -> GamePack:
+    """Export the room's GamePack (allowed only for host or after MATCH_SUMMARY)."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+    if not room.pack:
+        raise HTTPException(status_code=404, detail="В комнате ещё нет пака.")
+
+    bearer_tok = (
+        authorization.removeprefix("Bearer ").strip()
+        if authorization.startswith("Bearer ")
+        else ""
+    )
+    session_tok = token or x_session_token or bearer_tok
+    player = room.get_player_by_token(session_tok) if session_tok else None
+    is_host = player is not None and player.player_id == room.host_player_id
+
+    if not is_host and room.phase != "MATCH_SUMMARY":
+        raise HTTPException(
+            status_code=403,
+            detail="Экспорт пака доступен только ведущему или после окончания матча.",
+        )
+    return room.pack
+
+
+@ws_router.websocket("/ws/{room_code}")
+async def room_websocket(
+    websocket: WebSocket,
+    room_code: str,
+    token: str = Query(default=""),
+) -> None:
+    """WebSocket endpoint for real-time multiplayer room communication."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        await websocket.close(code=4004, reason="Room not found")
+        return
+
+    player = room.get_player_by_token(token)
+    if not player:
+        await websocket.close(code=4001, reason="Invalid session token")
+        return
+
+    await websocket.accept()
+    await room.connect_ws(player, websocket)
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            if isinstance(data, dict):
+                await room.handle_action(player.player_id, data)
+    except WebSocketDisconnect:
+        await room.disconnect_ws(player)
+    except Exception:
+        logger.exception("WebSocket error in room %s for player %s", room_code, player.player_id)
+        await room.disconnect_ws(player)
