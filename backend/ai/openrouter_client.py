@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import random
 import re
@@ -20,6 +21,10 @@ _MAX_ATTEMPTS = 3
 _THINK_BLOCK_RE = re.compile(r"<think>.*?(?:</think>|$)", re.IGNORECASE | re.DOTALL)
 _CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
 _TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
+
+# In-memory cache mapping SHA-256 of a Management/Provisioning key -> provisioned inference key
+_PROVISIONED_KEY_CACHE: dict[str, str] = {}
+_PROVISION_LOCK = asyncio.Lock()
 
 
 class OpenRouterError(RuntimeError):
@@ -116,13 +121,50 @@ class OpenRouterClient:
     def __init__(self, api_key: SecretKey) -> None:
         self._api_key = api_key
 
-    def _build_headers(self) -> dict[str, str]:
+    def _build_headers(self, token_override: str | None = None) -> dict[str, str]:
+        token = (token_override or self._api_key.reveal()).strip()
         return {
-            "Authorization": f"Bearer {self._api_key.reveal().strip()}",
+            "Authorization": f"Bearer {token}",
             "HTTP-Referer": settings.app_public_url,
             "X-Title": "SvoyaIgra-NeuroPack",
             "Content-Type": "application/json",
         }
+
+    async def _resolve_inference_token(self, client: httpx.AsyncClient) -> str:
+        """Return a usable inference key, auto-provisioning one in RAM if a Management key was supplied."""
+        raw_key = self._api_key.reveal().strip()
+        key_hash = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+        cached = _PROVISIONED_KEY_CACHE.get(key_hash)
+        if cached:
+            return cached
+
+        async with _PROVISION_LOCK:
+            cached = _PROVISIONED_KEY_CACHE.get(key_hash)
+            if cached:
+                return cached
+
+            try:
+                info_resp = await client.get(
+                    f"{OPENROUTER_BASE_URL}/key",
+                    headers=self._build_headers(raw_key),
+                )
+                if info_resp.status_code == 200:
+                    data = info_resp.json().get("data", {})
+                    if data.get("is_provisioning_key") or data.get("is_management_key"):
+                        create_resp = await client.post(
+                            f"{OPENROUTER_BASE_URL}/keys",
+                            headers=self._build_headers(raw_key),
+                            json={"name": "SvoyaIgra-Runtime-Auto"},
+                        )
+                        if create_resp.status_code in (200, 201):
+                            created_key = create_resp.json().get("key")
+                            if isinstance(created_key, str) and created_key.startswith("sk-or-"):
+                                _PROVISIONED_KEY_CACHE[key_hash] = created_key
+                                return created_key
+            except httpx.HTTPError:
+                pass
+
+            return raw_key
 
     async def verify_key(self) -> tuple[bool, str]:
         """Verify the OpenRouter API key via GET /api/v1/key."""
@@ -172,6 +214,8 @@ class OpenRouterClient:
         last_error: Exception | None = None
 
         async with httpx.AsyncClient(timeout=timeout) as client:
+            inference_token = await self._resolve_inference_token(client)
+            req_headers = self._build_headers(inference_token)
             for attempt in range(_MAX_ATTEMPTS):
                 payload: dict[str, Any] = {
                     "model": model_id,
@@ -190,7 +234,7 @@ class OpenRouterClient:
                 try:
                     resp = await client.post(
                         f"{OPENROUTER_BASE_URL}/chat/completions",
-                        headers=self._build_headers(),
+                        headers=req_headers,
                         json=payload,
                     )
                 except (httpx.TimeoutException, httpx.TransportError) as exc:
@@ -215,7 +259,7 @@ class OpenRouterClient:
                         }
                         resp = await client.post(
                             f"{OPENROUTER_BASE_URL}/chat/completions",
-                            headers=self._build_headers(),
+                            headers=req_headers,
                             json=fallback_payload,
                         )
                     except (httpx.TimeoutException, httpx.TransportError) as exc:

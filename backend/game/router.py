@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import (
     APIRouter,
+    Body,
     Header,
     HTTPException,
     Query,
@@ -28,17 +29,25 @@ ws_router = APIRouter(tags=["ws"])
 
 
 class CreateRoomRequest(BaseModel):
-    player_name: str
+    player_name: str = ""
+    host_name: str = ""
     room_password: str = ""
-    as_human_host: bool = False
+    password: str | None = None
+    as_human_host: bool | None = None
+    host_mode: str | None = None
 
 
 class JoinRoomRequest(BaseModel):
     player_name: str
-    password: str = ""
-    invite_token: str = ""
+    password: str | None = ""
+    invite_token: str | None = ""
     as_spectator: bool = False
+    role: str | None = None
     existing_session_token: str = ""
+
+
+class ByokRequest(BaseModel):
+    api_key: str = ""
 
 
 @api_router.get("/models")
@@ -77,10 +86,17 @@ async def get_models(q: str = Query(default="")) -> dict[str, Any]:
 async def create_room(req: CreateRoomRequest) -> dict[str, str]:
     """Create a new game room and return host credentials + invite token."""
     room_manager.start_cleanup_loop()
+    effective_name = (req.player_name or req.host_name or "Хост").strip()
+    effective_password = (req.room_password or req.password or "").strip()
+    effective_human_host = (
+        req.as_human_host
+        if req.as_human_host is not None
+        else (req.host_mode == "human")
+    )
     room, host = room_manager.create_room(
-        player_name=req.player_name,
-        room_password=req.room_password,
-        as_human_host=req.as_human_host,
+        player_name=effective_name,
+        room_password=effective_password,
+        as_human_host=effective_human_host,
     )
     return {
         "room_code": room.room_code,
@@ -99,15 +115,16 @@ async def join_room(room_code: str, req: JoinRoomRequest) -> dict[str, str]:
 
     if not room_manager.verify_access(
         room=room,
-        password=req.password,
-        invite_token=req.invite_token,
+        password=req.password or "",
+        invite_token=req.invite_token or "",
         existing_session_token=req.existing_session_token,
     ):
         raise HTTPException(status_code=403, detail="Неверный пароль комнаты.")
 
+    is_spec = req.as_spectator or (req.role == "spectator")
     player = room.add_or_reconnect_player(
         player_name=req.player_name,
-        as_spectator=req.as_spectator,
+        as_spectator=is_spec,
         existing_session_token=req.existing_session_token,
     )
     return {
@@ -118,8 +135,10 @@ async def join_room(room_code: str, req: JoinRoomRequest) -> dict[str, str]:
 
 
 @api_router.post("/rooms/{room_code}/ai-key")
+@api_router.post("/rooms/{room_code}/byok")
 async def set_room_ai_key(
     room_code: str,
+    payload: ByokRequest | None = Body(default=None),
     x_openrouter_key: str = Header(default="", alias="X-OpenRouter-Key"),
 ) -> dict[str, Any]:
     """Bind and verify a BYOK OpenRouter API key for the room."""
@@ -127,7 +146,7 @@ async def set_room_ai_key(
     if not room:
         raise HTTPException(status_code=404, detail="Комната не найдена.")
 
-    key_val = x_openrouter_key.strip()
+    key_val = (x_openrouter_key or (payload.api_key if payload else "")).strip()
     if not key_val:
         room.byok_key = None
         await room.broadcast_snapshot()
@@ -138,10 +157,11 @@ async def set_room_ai_key(
         from backend.ai.openrouter_client import OpenRouterClient
 
         client = OpenRouterClient(api_key=secret)
-        valid = await client.verify_key()
+        valid, detail_msg = await client.verify_key()
         if not valid:
             raise HTTPException(
-                status_code=401, detail="Недействительный ключ OpenRouter."
+                status_code=401,
+                detail=detail_msg or "Недействительный ключ OpenRouter.",
             )
     except HTTPException:
         raise
@@ -157,6 +177,7 @@ async def set_room_ai_key(
 
 
 @api_router.post("/rooms/{room_code}/generate", status_code=status.HTTP_202_ACCEPTED)
+@api_router.post("/rooms/{room_code}/pack/generate", status_code=status.HTTP_202_ACCEPTED)
 async def generate_pack(
     room_code: str,
     req: PackGenerateRequest,
@@ -198,6 +219,7 @@ async def generate_pack(
 
 
 @api_router.post("/rooms/{room_code}/use-demo-pack")
+@api_router.post("/rooms/{room_code}/pack/demo")
 async def use_demo_pack(room_code: str) -> dict[str, Any]:
     """Load the built-in demonstration pack into the room."""
     room = room_manager.get_room(room_code)
@@ -212,6 +234,7 @@ async def use_demo_pack(room_code: str) -> dict[str, Any]:
 
 
 @api_router.post("/rooms/{room_code}/import-pack")
+@api_router.post("/rooms/{room_code}/pack/import")
 async def import_pack(room_code: str, pack: GamePack) -> dict[str, Any]:
     """Import a custom JSON GamePack into the room."""
     room = room_manager.get_room(room_code)
@@ -225,10 +248,12 @@ async def import_pack(room_code: str, pack: GamePack) -> dict[str, Any]:
 
 
 @api_router.get("/rooms/{room_code}/export-pack")
+@api_router.get("/rooms/{room_code}/pack/export")
 async def export_pack(
     room_code: str,
     token: str = Query(default=""),
     x_session_token: str = Header(default="", alias="X-Session-Token"),
+    authorization: str = Header(default="", alias="Authorization"),
 ) -> GamePack:
     """Export the room's GamePack (allowed only for host or after MATCH_SUMMARY)."""
     room = room_manager.get_room(room_code)
@@ -237,7 +262,12 @@ async def export_pack(
     if not room.pack:
         raise HTTPException(status_code=404, detail="В комнате ещё нет пака.")
 
-    session_tok = token or x_session_token
+    bearer_tok = (
+        authorization.removeprefix("Bearer ").strip()
+        if authorization.startswith("Bearer ")
+        else ""
+    )
+    session_tok = token or x_session_token or bearer_tok
     player = room.get_player_by_token(session_tok) if session_tok else None
     is_host = player is not None and player.player_id == room.host_player_id
 

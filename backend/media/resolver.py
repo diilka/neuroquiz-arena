@@ -30,6 +30,8 @@ ALLOWED_AUDIO_MIMES = {
     "audio/mpeg",
     "audio/mp4",
     "audio/x-m4a",
+    "audio/x-m4p",
+    "audio/aac",
     "audio/ogg",
     "audio/webm",
 }
@@ -47,6 +49,10 @@ IGNORED_COMMONS_PREFIXES = (
 
 MIME_NORMALIZATION = {
     "audio/x-m4a": "audio/mp4",
+    "audio/x-m4p": "audio/mp4",
+    "audio/aac": "audio/mp4",
+    "audio/aacp": "audio/mp4",
+    "audio/mp3": "audio/mpeg",
     "video/x-m4v": "video/mp4",
     "image/jpg": "image/jpeg",
 }
@@ -394,9 +400,10 @@ async def _search_itunes(
 ) -> list[str]:
     """Query Apple iTunes Search API and return previewUrl candidates."""
     urls: list[str] = []
+    clean_term = query.replace(" - ", " ").replace(" — ", " ").strip()
     for country in countries:
         params = {
-            "term": query,
+            "term": clean_term,
             "media": media,
             "entity": entity,
             "country": country,
