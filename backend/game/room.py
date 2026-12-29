@@ -1268,6 +1268,30 @@ class GameRoom:
                 await self.broadcast_snapshot()
                 return
 
+            if action_type == "delete_team":
+                if self.phase != "LOBBY":
+                    await self.broadcast_toast("Удалять команды можно только в лобби.", "warning", player_id)
+                    return
+                if not is_host:
+                    await self.broadcast_toast("Только хост комнаты может удалять команды.", "warning", player_id)
+                    return
+                if len(self.teams) <= 1:
+                    await self.broadcast_toast("В комнате должна остаться хотя бы одна команда.", "warning", player_id)
+                    return
+                tid = str(action.get("team_id", ""))
+                if tid not in self.teams:
+                    return
+                self.teams.pop(tid, None)
+                self.team_chats.pop(tid, None)
+                for p in self.players.values():
+                    if p.team_id == tid:
+                        p.team_id = None
+                        p.is_captain = False
+                if self.selecting_team_id == tid:
+                    self.selecting_team_id = next(iter(self.teams), None)
+                await self.broadcast_snapshot()
+                return
+
             if action_type == "join_team":
                 tid = str(action.get("team_id", ""))
                 if tid not in self.teams:
@@ -1334,10 +1358,22 @@ class GameRoom:
                 return
 
             if action_type == "start_game":
-                if not is_host:
+                if not is_host or self.phase != "LOBBY":
                     return
                 if not self.pack:
                     await self.broadcast_toast("Сначала загрузите или сгенерируйте пак!", "warning", player_id)
+                    return
+                if not self.teams or all(not self.get_team_members(t.team_id) for t in self.teams.values()):
+                    await self.broadcast_toast("Для старта нужна хотя бы одна команда с игроками!", "warning", player_id)
+                    return
+                empty_teams = [t for t in self.teams.values() if not self.get_team_members(t.team_id)]
+                if empty_teams:
+                    empty_names = ", ".join(f"«{t.name}»" for t in empty_teams)
+                    await self.broadcast_toast(
+                        f"Нельзя начать игру с пустой командой ({empty_names}). Удалите пустые команды или дождитесь игроков!",
+                        "warning",
+                        player_id,
+                    )
                     return
                 await self._start_game()
                 return

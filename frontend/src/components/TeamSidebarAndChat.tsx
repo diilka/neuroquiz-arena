@@ -18,6 +18,10 @@ import {
   StarBorder,
 } from "./reactbits";
 
+export interface TeamPodiumProps {
+  snapshot: PublicRoomSnapshot;
+}
+
 export interface TeamSidebarAndChatProps {
   snapshot: PublicRoomSnapshot;
   draftAnswer: string;
@@ -25,7 +29,160 @@ export interface TeamSidebarAndChatProps {
   onAction: (a: ClientWsAction) => void;
 }
 
-export function TeamSidebarAndChat({
+export function TeamSidebarAndChat({ snapshot }: TeamPodiumProps) {
+  const me = snapshot.players.find(
+    (p) => p.player_id === snapshot.you_player_id,
+  );
+  const myTeam = me?.team_id
+    ? snapshot.teams.find((t) => t.team_id === me.team_id)
+    : undefined;
+
+  const podiumGridClass =
+    snapshot.teams.length <= 2
+      ? "grid-cols-2"
+      : snapshot.teams.length === 3
+        ? "grid-cols-2 sm:grid-cols-3"
+        : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
+
+  if (snapshot.teams.length === 0) return null;
+
+  return (
+    <section
+      aria-label="Трибуна команд"
+      className={`grid shrink-0 gap-2 ${podiumGridClass}`}
+    >
+      {snapshot.teams.map((team) => {
+        const members = snapshot.players.filter(
+          (p) => p.team_id === team.team_id,
+        );
+        const isSelecting = snapshot.selecting_team_id === team.team_id;
+        const isAnswering =
+          snapshot.active_question?.answering_team_id === team.team_id;
+        const isBlocked =
+          team.blocked_for_question ||
+          team.cooldown_until > snapshot.server_now;
+        const isMine = myTeam?.team_id === team.team_id;
+        const isHighlighted = isSelecting || isAnswering;
+
+        const cardContent = (
+          <SpotlightCard
+            spotlightColor={`${team.color}22`}
+            borderColor={team.color}
+            className={`h-full w-full ${
+              isHighlighted
+                ? "border-transparent bg-[#10172A]/95"
+                : isMine
+                  ? "border-[#3B82F6]/40 bg-[#0B101E]/95"
+                  : "bg-[#0B101E]/90"
+            }`}
+          >
+            {/* Thin 2px Team Color Accent Bar */}
+            <div
+              className="absolute inset-x-0 top-0 h-[2px]"
+              style={{
+                backgroundColor: team.color,
+                boxShadow: isHighlighted
+                  ? `0 0 12px ${team.color}`
+                  : undefined,
+              }}
+            />
+
+            <div className="flex min-h-[50px] items-center justify-between gap-2 px-2.5 py-2 sm:min-h-[60px] sm:gap-3 sm:px-3.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 sm:gap-1.5">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: team.color }}
+                  />
+                  <h3 className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
+                    {team.name}
+                  </h3>
+                  {isMine && (
+                    <span className="shrink-0 rounded-md border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-1 py-0.5 text-[9px] font-bold leading-none text-blue-200 sm:px-1.5 sm:text-[10px]">
+                      ВЫ
+                    </span>
+                  )}
+                  {isAnswering ? (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#10B981]/40 bg-[#10B981]/15 px-1 py-0.5 text-[9px] font-bold leading-none text-[#10B981] sm:px-1.5 sm:text-[10px]">
+                      <Zap className="h-2.5 w-2.5" />
+                      ЖМЯК!
+                    </span>
+                  ) : isSelecting ? (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#F5B841]/40 bg-[#F5B841]/15 px-1 py-0.5 text-[9px] font-bold leading-none text-[#F5B841] sm:px-1.5 sm:text-[10px]">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      ХОД
+                    </span>
+                  ) : isBlocked ? (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] font-semibold text-[#F43F5E] sm:text-[10px]">
+                      <Lock className="h-2.5 w-2.5" />
+                      Блок
+                    </span>
+                  ) : null}
+                </div>
+
+                {members.length > 0 && (
+                  <div
+                    className={`mt-1 items-center gap-2 overflow-hidden text-[11px] text-slate-400 ${
+                      snapshot.teams.length >= 2 ? "hidden sm:flex" : "flex"
+                    }`}
+                  >
+                    {members.slice(0, 4).map((m) => (
+                      <span
+                        key={m.player_id}
+                        className={`inline-flex items-center gap-1 truncate ${
+                          m.falsestart_locked ? "text-[#F43F5E]" : ""
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            m.connected ? "bg-[#10B981]" : "bg-slate-600"
+                          }`}
+                        />
+                        {m.is_captain && (
+                          <Crown className="h-2.5 w-2.5 shrink-0 text-[#F5B841]" />
+                        )}
+                        <span className="max-w-[72px] truncate">{m.name}</span>
+                      </span>
+                    ))}
+                    {members.length > 4 && (
+                      <span className="text-[10px] text-slate-500">
+                        +{members.length - 4}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <GsapScoreCounter
+                value={team.score}
+                className={`shrink-0 font-mono text-lg font-extrabold tracking-tight tabular-nums sm:text-2xl ${
+                  team.score < 0 ? "text-[#F43F5E]" : "text-[#F5B841]"
+                }`}
+              />
+            </div>
+          </SpotlightCard>
+        );
+
+        return isHighlighted ? (
+          <StarBorder
+            key={team.team_id}
+            active
+            color={team.color}
+            className="w-full"
+          >
+            {cardContent}
+          </StarBorder>
+        ) : (
+          <div key={team.team_id} className="w-full">
+            {cardContent}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+export function TeamChatDock({
   snapshot,
   draftAnswer,
   onPickSuggestion,
@@ -67,12 +224,13 @@ export function TeamSidebarAndChat({
     ? snapshot.teams.find((t) => t.team_id === me.team_id)
     : undefined;
 
+  if (!myTeam) return null;
+
   const unreadCount = chatOpen
     ? 0
     : Math.max(0, snapshot.your_team_chat.length - lastReadLen);
 
   const showFloatingSuggestion =
-    Boolean(myTeam) &&
     !chatOpen &&
     Boolean(latestSuggestion) &&
     latestSuggestion?.id !== dismissedSuggestionId;
@@ -80,7 +238,7 @@ export function TeamSidebarAndChat({
   const handleSendChat = (e: React.FormEvent, forceSuggestion?: boolean) => {
     e.preventDefault();
     const trimmed = chatText.trim();
-    if (!trimmed || !myTeam) return;
+    if (!trimmed) return;
     onAction({
       type: "team_chat",
       text: trimmed,
@@ -90,214 +248,72 @@ export function TeamSidebarAndChat({
     setIsSuggestion(false);
   };
 
-  const podiumGridClass =
-    snapshot.teams.length <= 2
-      ? "grid-cols-2"
-      : snapshot.teams.length === 3
-        ? "grid-cols-2 sm:grid-cols-3"
-        : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
-
   return (
     <>
-      {/* Monolithic Horizontal TV Podium */}
-      {snapshot.teams.length > 0 && (
-        <section
-          aria-label="Трибуна команд"
-          className={`grid shrink-0 gap-2 ${podiumGridClass}`}
-        >
-          {snapshot.teams.map((team) => {
-            const members = snapshot.players.filter(
-              (p) => p.team_id === team.team_id,
-            );
-            const isSelecting = snapshot.selecting_team_id === team.team_id;
-            const isAnswering =
-              snapshot.active_question?.answering_team_id === team.team_id;
-            const isBlocked =
-              team.blocked_for_question ||
-              team.cooldown_until > snapshot.server_now;
-            const isMine = myTeam?.team_id === team.team_id;
-            const isHighlighted = isSelecting || isAnswering;
-
-            const cardContent = (
-              <SpotlightCard
-                spotlightColor={`${team.color}22`}
-                borderColor={team.color}
-                className={`h-full w-full ${
-                  isHighlighted
-                    ? "border-transparent bg-[#10172A]/95"
-                    : isMine
-                      ? "border-[#3B82F6]/40 bg-[#0B101E]/95"
-                      : "bg-[#0B101E]/90"
-                }`}
-              >
-                {/* Thin 2px Team Color Accent Bar */}
-                <div
-                  className="absolute inset-x-0 top-0 h-[2px]"
-                  style={{
-                    backgroundColor: team.color,
-                    boxShadow: isHighlighted
-                      ? `0 0 12px ${team.color}`
-                      : undefined,
-                  }}
-                />
-
-                <div className="flex min-h-[60px] items-center justify-between gap-3 px-3.5 py-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: team.color }}
-                      />
-                      <h3 className="truncate text-sm font-bold tracking-tight text-white">
-                        {team.name}
-                      </h3>
-                      {isMine && (
-                        <span className="shrink-0 rounded-md border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-blue-200">
-                          ВЫ
-                        </span>
-                      )}
-                      {isAnswering ? (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#10B981]/40 bg-[#10B981]/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#10B981]">
-                          <Zap className="h-2.5 w-2.5" />
-                          ЖМЯК!
-                        </span>
-                      ) : isSelecting ? (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#F5B841]/40 bg-[#F5B841]/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#F5B841]">
-                          <Sparkles className="h-2.5 w-2.5" />
-                          ХОД
-                        </span>
-                      ) : isBlocked ? (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[#F43F5E]">
-                          <Lock className="h-2.5 w-2.5" />
-                          Блок
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {members.length > 0 && (
-                      <div className="mt-1 flex items-center gap-2 overflow-hidden text-[11px] text-slate-400">
-                        {members.slice(0, 4).map((m) => (
-                          <span
-                            key={m.player_id}
-                            className={`inline-flex items-center gap-1 truncate ${
-                              m.falsestart_locked ? "text-[#F43F5E]" : ""
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                m.connected ? "bg-[#10B981]" : "bg-slate-600"
-                              }`}
-                            />
-                            {m.is_captain && (
-                              <Crown className="h-2.5 w-2.5 shrink-0 text-[#F5B841]" />
-                            )}
-                            <span className="max-w-[72px] truncate">
-                              {m.name}
-                            </span>
-                          </span>
-                        ))}
-                        {members.length > 4 && (
-                          <span className="text-[10px] text-slate-500">
-                            +{members.length - 4}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <GsapScoreCounter
-                    value={team.score}
-                    className={`shrink-0 font-mono text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl ${
-                      team.score < 0 ? "text-[#F43F5E]" : "text-[#F5B841]"
-                    }`}
-                  />
-                </div>
-              </SpotlightCard>
-            );
-
-            return isHighlighted ? (
-              <StarBorder
-                key={team.team_id}
-                active
-                color={team.color}
-                className="w-full"
-              >
-                {cardContent}
-              </StarBorder>
-            ) : (
-              <div key={team.team_id} className="w-full">
-                {cardContent}
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      {/* Floating Team Chat Button + Instant Teammate Version Pill */}
-      {myTeam && (
-        <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2">
-          <AnimatePresence>
-            {showFloatingSuggestion && latestSuggestion && (
-              <motion.div
-                key={latestSuggestion.id}
-                initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                transition={{ duration: 0.14 }}
-                className="flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-2xl border border-[#F5B841]/40 bg-[#0B101E]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:max-w-sm"
-              >
-                <Lightbulb className="h-4 w-4 shrink-0 text-[#F5B841]" />
-                <div className="min-w-0 flex-1">
-                  <span className="font-bold text-[#F5B841]">
-                    💡 Версии ({latestSuggestion.sender_name}):{" "}
-                  </span>
-                  <span className="break-words text-slate-100">
-                    «{latestSuggestion.text}»
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onPickSuggestion(latestSuggestion.text)}
-                  className="shrink-0 cursor-pointer rounded-xl bg-[#F5B841] px-2.5 py-1.5 text-[11px] font-extrabold text-[#05070E] transition hover:brightness-105"
-                >
-                  {draftAnswer.trim() === latestSuggestion.text.trim()
-                    ? "Вставлено"
-                    : "В ответ"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDismissedSuggestionId(latestSuggestion.id)}
-                  aria-label="Скрыть подсказку"
-                  className="shrink-0 cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-white/[0.08] hover:text-white"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <button
-            type="button"
-            onClick={() => {
-              setLastReadLen(snapshot.your_team_chat.length);
-              setChatOpen(true);
-            }}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 px-4 py-2.5 text-xs font-bold text-slate-100 shadow-2xl backdrop-blur-md transition hover:border-[#F5B841]/45 hover:bg-[#10172A]"
+      {/* Instant Teammate Version Pill above Bottom Dock */}
+      <AnimatePresence>
+        {showFloatingSuggestion && latestSuggestion && (
+          <motion.div
+            key={latestSuggestion.id}
+            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.14 }}
+            className="fixed right-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-40 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-2xl border border-[#F5B841]/40 bg-[#0B101E]/95 px-3 py-2 text-xs shadow-2xl backdrop-blur-md sm:right-6 sm:max-w-sm sm:gap-2.5 sm:px-3.5 sm:py-2.5"
           >
-            <MessageSquare className="h-4 w-4 text-[#F5B841]" />
-            <span>Чат команды</span>
-            {unreadCount > 0 && (
-              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F43F5E] px-1.5 text-[11px] font-extrabold text-white tabular-nums">
-                {unreadCount}
+            <Lightbulb className="h-4 w-4 shrink-0 text-[#F5B841]" />
+            <div className="min-w-0 flex-1">
+              <span className="font-bold text-[#F5B841]">
+                Версии ({latestSuggestion.sender_name}):{" "}
               </span>
-            )}
-          </button>
-        </div>
-      )}
+              <span className="break-words text-slate-100">
+                «{latestSuggestion.text}»
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onPickSuggestion(latestSuggestion.text)}
+              className="shrink-0 cursor-pointer rounded-xl bg-[#F5B841] px-2.5 py-1.5 text-[11px] font-extrabold text-[#05070E] transition hover:brightness-105"
+            >
+              {draftAnswer.trim() === latestSuggestion.text.trim()
+                ? "Вставлено"
+                : "В ответ"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissedSuggestionId(latestSuggestion.id)}
+              aria-label="Скрыть подсказку"
+              className="shrink-0 cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-white/[0.08] hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Dock Trigger Button */}
+      <button
+        type="button"
+        onClick={() => {
+          setLastReadLen(snapshot.your_team_chat.length);
+          setChatOpen(true);
+        }}
+        aria-label="Чат команды"
+        className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#10172A] px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-[#F5B841]/45 hover:bg-[#162038] sm:px-3.5"
+      >
+        <MessageSquare className="h-4 w-4 text-[#F5B841]" />
+        <span className="sm:hidden">Чат</span>
+        <span className="hidden sm:inline">Чат команды</span>
+        {unreadCount > 0 && (
+          <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F43F5E] px-1.5 text-[11px] font-extrabold text-white tabular-nums">
+            {unreadCount}
+          </span>
+        )}
+      </button>
 
       {/* Slide-over Right Team Chat Drawer */}
       <AnimatePresence>
-        {myTeam && chatOpen && (
+        {chatOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -315,7 +331,7 @@ export function TeamSidebarAndChat({
               exit={{ x: "100%" }}
               transition={{ duration: 0.16, ease: "easeOut" }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-[380px] flex-col border-l border-white/[0.08] bg-[#05070E] shadow-2xl"
+              className="flex h-full w-full max-w-[380px] flex-col border-l border-white/[0.08] bg-[#05070E] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#0B101E] px-4 py-3">
                 <div className="flex items-center gap-2">
@@ -428,7 +444,7 @@ export function TeamSidebarAndChat({
                         ? "Предложить версию..."
                         : "Сообщение команде..."
                     }
-                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#05070E] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#05070E] px-3 py-2 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
                   />
                   <button
                     type="submit"

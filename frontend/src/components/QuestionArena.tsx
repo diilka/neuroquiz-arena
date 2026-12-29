@@ -261,7 +261,7 @@ export function QuestionArena({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.14, ease: "easeOut" }}
-      className="tv-gpu relative flex h-full min-h-0 flex-col justify-between gap-3 rounded-3xl border border-white/[0.08] bg-[#0B101E]/95 p-3.5 shadow-2xl backdrop-blur-md sm:gap-4 sm:p-5"
+      className="tv-gpu relative flex min-h-0 flex-1 flex-col justify-between gap-3 rounded-3xl border border-white/[0.08] bg-[#0B101E]/95 p-3.5 shadow-2xl backdrop-blur-md sm:gap-4 sm:p-5"
     >
       {/* Top Broadcast Header: Topic + Gold Price + Special + Monospace Timer */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.06] pb-3">

@@ -274,14 +274,14 @@ export function BoardView() {
       </div>
 
       {/* Mobile Compact Theme Cards (< md) */}
-      <div className="space-y-3 md:hidden">
+      <div className="space-y-2.5 md:hidden">
         {snapshot.board.map((theme) => (
           <div
             key={theme.title}
-            className="rounded-2xl border border-white/[0.08] bg-[#0B101E] p-3.5"
+            className="rounded-2xl border border-white/[0.08] bg-[#0B101E] p-3 sm:p-3.5"
           >
-            <h3 className="typo-title mb-3 text-white">{theme.title}</h3>
-            <div className="grid grid-cols-5 gap-2">
+            <h3 className="typo-title mb-2.5 text-white">{theme.title}</h3>
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
               {theme.cells.map((cell) => {
                 const isSuggested = suggestedSet.has(cell.cell_id);
                 const interactive =
@@ -291,7 +291,7 @@ export function BoardView() {
                   return (
                     <div
                       key={cell.cell_id}
-                      className="board-cell flex min-h-[54px] items-center justify-center rounded-xl border border-white/[0.03] bg-[#070A13]/60 text-xs font-bold text-slate-700"
+                      className="board-cell flex min-h-[48px] items-center justify-center rounded-xl border border-white/[0.03] bg-[#070A13]/60 text-xs font-bold text-slate-700"
                     >
                       —
                     </div>
@@ -304,7 +304,7 @@ export function BoardView() {
                     type="button"
                     disabled={!interactive}
                     onClick={() => handleCellClick(cell.cell_id, cell.played)}
-                    className={`board-cell flex min-h-[54px] flex-col items-center justify-center rounded-xl border px-1 text-center transition-transform duration-75 ${
+                    className={`board-cell flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-1 text-center transition-transform duration-75 ${
                       isSuggested
                         ? "border-[#3B82F6]/70 bg-[#10172A] text-[#F5B841] active:scale-[0.97]"
                         : interactive
@@ -312,7 +312,7 @@ export function BoardView() {
                           : "border-white/[0.06] bg-[#0B101E] text-[#F5B841]/80"
                     }`}
                   >
-                    <span className="font-mono text-base font-extrabold tabular-nums text-[#F5B841]">
+                    <span className="font-mono text-sm font-extrabold tabular-nums text-[#F5B841] sm:text-base">
                       {cell.price}
                     </span>
                     {isSuggested && (

@@ -22,7 +22,9 @@ export interface HostControlBarProps {
 }
 
 export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
-  const [spoilerOpen, setSpoilerOpen] = useState(true);
+  const [spoilerOpen, setSpoilerOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : false,
+  );
   const [manageOpen, setManageOpen] = useState(false);
   const [timingsOpen, setTimingsOpen] = useState(false);
 
@@ -84,144 +86,139 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
       snapshot.phase === "SOLO_ANSWER_INPUT");
 
   return (
-    <div className="fixed bottom-4 left-4 z-40 flex max-w-[calc(100vw-6rem)] flex-col gap-2 sm:max-w-lg">
-      {/* Human Host Spoiler Card */}
-      {spoiler && snapshot.settings.host_mode === "human" && (
-        <div className="overflow-hidden rounded-2xl border border-[#F5B841]/35 bg-[#0B101E]/95 shadow-2xl backdrop-blur-md">
-          <button
-            type="button"
-            onClick={() => setSpoilerOpen((v) => !v)}
-            className="flex w-full cursor-pointer items-center justify-between gap-2 border-b border-white/[0.08] bg-[#10172A] px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5B841] uppercase"
+    <div className="relative flex items-center gap-1.5">
+      {/* Human Host Spoiler Card Popover */}
+      <AnimatePresence>
+        {spoiler && snapshot.settings.host_mode === "human" && spoilerOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.14 }}
+            className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-40 max-h-[70dvh] overflow-y-auto rounded-2xl border border-[#F5B841]/35 bg-[#0B101E]/95 shadow-2xl backdrop-blur-md sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-3 sm:w-[min(92vw,28rem)]"
           >
-            <span className="flex items-center gap-2">
-              <Eye className="h-4 w-4" />
-              Карточка ведущего
-            </span>
-            {spoilerOpen ? (
-              <ChevronDown className="h-4 w-4" />
-            ) : (
-              <ChevronUp className="h-4 w-4" />
-            )}
-          </button>
-
-          <AnimatePresence initial={false}>
-            {spoilerOpen && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.14 }}
-                className="space-y-3 overflow-hidden p-4 text-sm"
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#10172A] px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5B841] uppercase">
+              <span className="flex items-center gap-2">
+                <Eye className="h-4 w-4" />
+                Карточка ведущего
+              </span>
+              <button
+                type="button"
+                onClick={() => setSpoilerOpen(false)}
+                aria-label="Свернуть карточку ведущего"
+                className="cursor-pointer rounded-lg p-1 text-[#F5B841] hover:bg-white/[0.08]"
               >
-                {spoiler.full_question_text && (
-                  <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/70 p-3">
-                    <div className="typo-label mb-1 text-slate-400">
-                      Текст вопроса
-                    </div>
-                    <p className="text-sm leading-snug font-semibold text-white sm:text-base">
-                      {spoiler.full_question_text}
-                    </p>
-                  </div>
-                )}
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            </div>
 
-                <div className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 p-3">
-                  <div className="typo-label mb-0.5 text-[#10B981]">
-                    Правильный ответ
+            <div className="space-y-3 p-4 text-sm">
+              {spoiler.full_question_text && (
+                <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/70 p-3">
+                  <div className="typo-label mb-1 text-slate-400">
+                    Текст вопроса
                   </div>
-                  <div className="text-lg font-extrabold text-emerald-100 sm:text-xl">
-                    {spoiler.answer}
-                  </div>
+                  <p className="text-sm leading-snug font-semibold text-white sm:text-base">
+                    {spoiler.full_question_text}
+                  </p>
                 </div>
+              )}
 
-                {spoiler.accepted_answers.length > 0 && (
-                  <div className="text-xs text-slate-300">
-                    <span className="font-bold text-slate-400">Синонимы: </span>
-                    {spoiler.accepted_answers.join(", ")}
+              <div className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 p-3">
+                <div className="typo-label mb-0.5 text-[#10B981]">
+                  Правильный ответ
+                </div>
+                <div className="text-lg font-extrabold text-emerald-100 sm:text-xl">
+                  {spoiler.answer}
+                </div>
+              </div>
+
+              {spoiler.accepted_answers.length > 0 && (
+                <div className="text-xs text-slate-300">
+                  <span className="font-bold text-slate-400">Синонимы: </span>
+                  {spoiler.accepted_answers.join(", ")}
+                </div>
+              )}
+
+              {spoiler.comment && (
+                <p className="text-xs text-slate-400">{spoiler.comment}</p>
+              )}
+
+              {Object.keys(spoiler.for_all_submissions).length > 0 && (
+                <div className="space-y-1 rounded-xl border border-white/[0.08] bg-[#10172A]/80 p-3 text-xs">
+                  <div className="typo-label text-[#3B82F6]">
+                    Ответы команд
                   </div>
-                )}
-
-                {spoiler.comment && (
-                  <p className="text-xs text-slate-400">{spoiler.comment}</p>
-                )}
-
-                {Object.keys(spoiler.for_all_submissions).length > 0 && (
-                  <div className="space-y-1 rounded-xl border border-white/[0.08] bg-[#10172A]/80 p-3 text-xs">
-                    <div className="typo-label text-[#3B82F6]">
-                      Ответы команд
-                    </div>
-                    {Object.entries(spoiler.for_all_submissions).map(
-                      ([tid, ans]) => {
-                        const t = snapshot.teams.find((x) => x.team_id === tid);
-                        return (
-                          <div key={tid} className="text-slate-100">
-                            <span className="font-bold">
-                              {t?.name ?? tid}:
-                            </span>{" "}
-                            {ans}
-                          </div>
-                        );
-                      },
-                    )}
-                  </div>
-                )}
-
-                {Object.keys(spoiler.final_answers).length > 0 && (
-                  <div className="space-y-1 rounded-xl border border-white/[0.08] bg-[#10172A]/80 p-3 text-xs">
-                    <div className="typo-label text-[#F5B841]">
-                      Финал (ставка / ответ)
-                    </div>
-                    {Object.entries(spoiler.final_answers).map(([tid, ans]) => {
+                  {Object.entries(spoiler.for_all_submissions).map(
+                    ([tid, ans]) => {
                       const t = snapshot.teams.find((x) => x.team_id === tid);
-                      const w = spoiler.final_wagers[tid] ?? 0;
                       return (
                         <div key={tid} className="text-slate-100">
-                          <span className="font-bold">{t?.name ?? tid}</span> (
-                          <span className="font-mono tabular-nums">{w}</span>):{" "}
+                          <span className="font-bold">{t?.name ?? tid}:</span>{" "}
                           {ans}
                         </div>
                       );
-                    })}
-                  </div>
-                )}
+                    },
+                  )}
+                </div>
+              )}
 
-                {canJudgeNow && (
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAction({ type: "judge_answer", is_correct: true })
-                      }
-                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#10B981] px-3 py-2 text-xs font-extrabold text-[#05070E] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      ВЕРНО
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAction({ type: "judge_answer", is_correct: false })
-                      }
-                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#F43F5E] px-3 py-2 text-xs font-extrabold text-white shadow-lg transition hover:brightness-105 active:scale-[0.98]"
-                    >
-                      <XCircle className="h-4 w-4" />
-                      НЕВЕРНО
-                    </button>
+              {Object.keys(spoiler.final_answers).length > 0 && (
+                <div className="space-y-1 rounded-xl border border-white/[0.08] bg-[#10172A]/80 p-3 text-xs">
+                  <div className="typo-label text-[#F5B841]">
+                    Финал (ставка / ответ)
                   </div>
-                )}
+                  {Object.entries(spoiler.final_answers).map(([tid, ans]) => {
+                    const t = snapshot.teams.find((x) => x.team_id === tid);
+                    const w = spoiler.final_wagers[tid] ?? 0;
+                    return (
+                      <div key={tid} className="text-slate-100">
+                        <span className="font-bold">{t?.name ?? tid}</span> (
+                        <span className="font-mono tabular-nums">{w}</span>):{" "}
+                        {ans}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
-                <button
-                  type="button"
-                  onClick={() => onAction({ type: "next_phase" })}
-                  className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#3B82F6]/35 bg-[#3B82F6]/15 px-3 py-1.5 text-xs font-bold text-blue-100 transition hover:bg-[#3B82F6]/25"
-                >
-                  <StepForward className="h-4 w-4" />
-                  Вопрос дочитан / Дальше
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
+              {canJudgeNow && (
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAction({ type: "judge_answer", is_correct: true })
+                    }
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#10B981] px-3 py-2 text-xs font-extrabold text-[#05070E] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    ВЕРНО
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAction({ type: "judge_answer", is_correct: false })
+                    }
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#F43F5E] px-3 py-2 text-xs font-extrabold text-white shadow-lg transition hover:brightness-105 active:scale-[0.98]"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    НЕВЕРНО
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onAction({ type: "next_phase" })}
+                className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#3B82F6]/35 bg-[#3B82F6]/15 px-3 py-1.5 text-xs font-bold text-blue-100 transition hover:bg-[#3B82F6]/25"
+              >
+                <StepForward className="h-4 w-4" />
+                Вопрос дочитан / Дальше
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Live Timings Popover */}
       <AnimatePresence>
@@ -231,7 +228,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.12 }}
-            className="space-y-3 rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 p-4 text-xs shadow-2xl backdrop-blur-md"
+            className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-40 max-h-[70dvh] space-y-3 overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 p-4 text-xs shadow-2xl backdrop-blur-md sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-3 sm:w-[min(92vw,28rem)]"
           >
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-sm font-bold text-[#F5B841]">
@@ -407,7 +404,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.12 }}
-            className="space-y-3 rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 p-4 text-xs shadow-2xl backdrop-blur-md"
+            className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-40 max-h-[70dvh] space-y-3 overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 p-4 text-xs shadow-2xl backdrop-blur-md sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-3 sm:w-[min(92vw,28rem)]"
           >
             <form onSubmit={handleOverrideScore} className="space-y-1.5">
               <div className="typo-label text-slate-400">
@@ -482,68 +479,107 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
       </AnimatePresence>
 
       {/* Main Monolithic Host Dock */}
-      {isHost && (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 p-1.5 shadow-2xl backdrop-blur-md">
-          <button
-            type="button"
-            onClick={() => onAction({ type: "toggle_pause" })}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#10172A] px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-white/[0.14] hover:bg-[#162038]"
-          >
-            {snapshot.paused ? (
-              <>
-                <Play className="h-3.5 w-3.5 text-[#10B981]" />
-                Продолжить
-              </>
-            ) : (
-              <>
-                <Pause className="h-3.5 w-3.5 text-[#F5B841]" />
-                Пауза
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onAction({ type: "host_skip_question" })}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#10172A] px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-white/[0.14] hover:bg-[#162038]"
-          >
-            <SkipForward className="h-3.5 w-3.5 text-[#3B82F6]" />
-            Пропустить
-          </button>
-
+      <div className="flex items-center gap-1.5">
+        {spoiler && snapshot.settings.host_mode === "human" && (
           <button
             type="button"
             onClick={() => {
-              setTimingsOpen((v) => !v);
+              setSpoilerOpen((v) => !v);
+              setTimingsOpen(false);
               setManageOpen(false);
             }}
-            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-              timingsOpen
+            title="Карточка ведущего"
+            aria-label="Карточка ведущего"
+            className={`relative inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
+              spoilerOpen
                 ? "border-[#F5B841] bg-[#F5B841] text-[#05070E]"
-                : "border-white/[0.06] bg-[#10172A] text-slate-200 hover:border-[#F5B841]/40"
+                : "border-[#F5B841]/40 bg-[#10172A] text-[#F5B841] hover:border-[#F5B841]"
             }`}
           >
-            <Clock className="h-3.5 w-3.5" />
-            Тайминги
+            {spoilerOpen ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronUp className="h-3.5 w-3.5" />
+            )}
+            <Eye className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Карточка</span>
+            {canJudgeNow && !spoilerOpen && (
+              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 animate-ping rounded-full bg-[#10B981]" />
+            )}
           </button>
+        )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setManageOpen((v) => !v);
-              setTimingsOpen(false);
-            }}
-            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-              manageOpen
-                ? "border-[#3B82F6] bg-[#3B82F6] text-white"
-                : "border-white/[0.06] bg-[#10172A] text-slate-200 hover:border-[#3B82F6]/40"
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Управление
-          </button>
-        </div>
-      )}
+        {isHost && (
+          <>
+            <button
+              type="button"
+              onClick={() => onAction({ type: "toggle_pause" })}
+              title={snapshot.paused ? "Продолжить" : "Пауза"}
+              aria-label={snapshot.paused ? "Продолжить" : "Пауза"}
+              className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#10172A] px-2.5 py-1.5 text-xs font-bold text-slate-100 transition hover:border-white/[0.14] hover:bg-[#162038] sm:px-3"
+            >
+              {snapshot.paused ? (
+                <>
+                  <Play className="h-3.5 w-3.5 text-[#10B981]" />
+                  <span className="hidden sm:inline">Продолжить</span>
+                </>
+              ) : (
+                <>
+                  <Pause className="h-3.5 w-3.5 text-[#F5B841]" />
+                  <span className="hidden sm:inline">Пауза</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onAction({ type: "host_skip_question" })}
+              title="Пропустить вопрос"
+              aria-label="Пропустить вопрос"
+              className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#10172A] px-2.5 py-1.5 text-xs font-bold text-slate-100 transition hover:border-white/[0.14] hover:bg-[#162038] sm:px-3"
+            >
+              <SkipForward className="h-3.5 w-3.5 text-[#3B82F6]" />
+              <span className="hidden sm:inline">Пропустить</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTimingsOpen((v) => !v);
+                setManageOpen(false);
+              }}
+              title="Тайминги на лету"
+              aria-label="Тайминги на лету"
+              className={`inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
+                timingsOpen
+                  ? "border-[#F5B841] bg-[#F5B841] text-[#05070E]"
+                  : "border-white/[0.06] bg-[#10172A] text-slate-200 hover:border-[#F5B841]/40"
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Тайминги</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setManageOpen((v) => !v);
+                setTimingsOpen(false);
+              }}
+              title="Управление счётом и игроками"
+              aria-label="Управление счётом и игроками"
+              className={`inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
+                manageOpen
+                  ? "border-[#3B82F6] bg-[#3B82F6] text-white"
+                  : "border-white/[0.06] bg-[#10172A] text-slate-200 hover:border-[#3B82F6]/40"
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Управление</span>
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

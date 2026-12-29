@@ -38,12 +38,13 @@ import type {
   ModelInfo,
 } from "../types/game";
 import { ShinyText, SpotlightCard } from "./reactbits";
+import { AudioControls } from "./AudioControls";
 
 const TOPIC_PRESETS = [
   "Хиты музыки, кино и мемы",
   "Гик-культура, игры и аниме",
   "Классическая эрудиция ТВ",
-  "Вечеринка друзей 18+ юмор",
+  "Чёрный юмор, прожарка и 18+",
 ];
 
 const FEATURED_MODELS: ModelInfo[] = [
@@ -122,8 +123,12 @@ export function LobbyView() {
   const savedPacks = useGameStore((s) => s.savedPacks);
   const savedThemes = useGameStore((s) => s.savedThemes);
   const historyLoading = useGameStore((s) => s.historyLoading);
+  const muted = useGameStore((s) => s.muted);
+  const volume = useGameStore((s) => s.volume);
 
   const createRoom = useGameStore((s) => s.createRoom);
+  const setMuted = useGameStore((s) => s.setMuted);
+  const setVolume = useGameStore((s) => s.setVolume);
   const joinRoom = useGameStore((s) => s.joinRoom);
   const attachByokKey = useGameStore((s) => s.attachByokKey);
   const generatePack = useGameStore((s) => s.generatePack);
@@ -356,7 +361,7 @@ export function LobbyView() {
   // ---------------------------------------------------------------------------
   if (!snapshot) {
     return (
-      <div className="relative flex min-h-[100dvh] w-full items-center justify-center px-4 py-10 sm:px-6">
+      <div className="relative flex min-h-[calc(100dvh-3.75rem)] w-full items-center justify-center px-4 py-6 sm:px-6 sm:py-10">
         <motion.div
           initial={{ opacity: 0, y: 16, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -424,7 +429,7 @@ export function LobbyView() {
                       onChange={(e) => setHostName(e.target.value)}
                       placeholder="Например, Александр"
                       maxLength={24}
-                      className="min-h-[46px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-4 text-sm text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                      className="min-h-[46px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-4 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
                       required
                     />
                   </div>
@@ -484,7 +489,7 @@ export function LobbyView() {
                       value={createPassword}
                       onChange={(e) => setCreatePassword(e.target.value)}
                       placeholder="Оставьте пустым для открытой комнаты"
-                      className="min-h-[46px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-4 text-sm text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                      className="min-h-[46px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-4 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
                     />
                   </div>
 
@@ -534,7 +539,7 @@ export function LobbyView() {
                         onChange={(e) => setJoinName(e.target.value)}
                         placeholder="Игрок"
                         maxLength={24}
-                        className="min-h-[46px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-4 text-sm text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                        className="min-h-[46px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-4 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
                         required
                       />
                     </div>
@@ -551,7 +556,7 @@ export function LobbyView() {
                         value={joinPassword}
                         onChange={(e) => setJoinPassword(e.target.value)}
                         placeholder="Пароль комнаты"
-                        className="min-h-[46px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-4 text-sm text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                        className="min-h-[46px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-4 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
                       />
                     </div>
                   )}
@@ -690,6 +695,13 @@ export function LobbyView() {
 
   const allTeamsReady =
     snapshot.teams.length > 0 && snapshot.teams.every((t) => t.ready);
+  const emptyTeams = snapshot.teams.filter(
+    (t) => !snapshot.players.some((p) => p.team_id === t.team_id),
+  );
+  const populatedTeamsCount = snapshot.teams.length - emptyTeams.length;
+  const canStartGame = Boolean(
+    snapshot.pack_title && emptyTeams.length === 0 && populatedTeamsCount > 0,
+  );
 
   const estimatedRounds =
     selectedThemeKeys.length > 0
@@ -697,14 +709,14 @@ export function LobbyView() {
       : 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-[1440px] space-y-5 px-3 py-4 sm:px-6 sm:py-6">
       {/* Top Studio Room Bar */}
-      <SpotlightCard className="p-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#F5B841]/35 bg-[#05070E] px-4 py-2">
+      <SpotlightCard className="p-3.5 sm:px-6 sm:py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 rounded-xl border border-[#F5B841]/35 bg-[#05070E] px-3 py-1.5 sm:gap-2.5 sm:px-4 sm:py-2">
               <span className="typo-label text-slate-400">Комната</span>
-              <span className="font-mono text-xl font-extrabold tracking-[0.2em] text-[#F5B841] tabular-nums sm:text-2xl">
+              <span className="font-mono text-lg font-extrabold tracking-[0.18em] text-[#F5B841] tabular-nums sm:text-2xl sm:tracking-[0.2em]">
                 {snapshot.room_code}
               </span>
               {snapshot.has_password && (
@@ -717,7 +729,7 @@ export function LobbyView() {
             <button
               type="button"
               onClick={() => void handleCopyCode()}
-              className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#10172A] px-3.5 text-xs font-bold text-slate-200 transition hover:border-[#F5B841]/40"
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#10172A] px-3 text-xs font-bold text-slate-200 transition hover:border-[#F5B841]/40 sm:min-h-[42px] sm:px-3.5"
             >
               {copiedCode ? (
                 <Check className="h-4 w-4 text-[#10B981]" />
@@ -730,25 +742,33 @@ export function LobbyView() {
             <button
               type="button"
               onClick={() => qrDialogRef.current?.showModal()}
-              className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#F5B841]/35 bg-[#F5B841]/10 px-4 text-xs font-bold text-[#F5B841] transition hover:bg-[#F5B841]/20"
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#F5B841]/35 bg-[#F5B841]/10 px-3 text-xs font-bold text-[#F5B841] transition hover:bg-[#F5B841]/20 sm:min-h-[42px] sm:gap-2 sm:px-4"
             >
               <QrCode className="h-4 w-4" />
-              QR-код для телефона
+              <span className="sm:hidden">QR</span>
+              <span className="hidden sm:inline">QR-код для телефона</span>
             </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {snapshot.pack_title && (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-3.5 py-2 text-xs font-bold text-[#10B981]">
-                <Sparkles className="h-3.5 w-3.5" />
-                Пак: {snapshot.pack_title}
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-3 py-1.5 text-xs font-bold text-[#10B981] sm:px-3.5 sm:py-2">
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Пак: {snapshot.pack_title}</span>
               </span>
             )}
+
+            <AudioControls
+              muted={muted}
+              volume={volume}
+              onToggleMute={() => setMuted(!muted)}
+              onVolumeChange={setVolume}
+            />
 
             <button
               type="button"
               onClick={leaveRoom}
-              className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-3.5 text-xs font-bold text-rose-200 transition hover:bg-[#F43F5E]/20"
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-3 text-xs font-bold text-rose-200 transition hover:bg-[#F43F5E]/20 sm:min-h-[42px] sm:px-3.5"
             >
               <LogOut className="h-4 w-4" />
               Выйти
@@ -790,7 +810,7 @@ export function LobbyView() {
             {snapshot.teams.length < 6 && (
               <form
                 onSubmit={handleCreateTeam}
-                className="mb-5 flex flex-wrap items-center gap-2"
+                className="mb-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
               >
                 <input
                   type="text"
@@ -798,31 +818,33 @@ export function LobbyView() {
                   onChange={(e) => setNewTeamName(e.target.value)}
                   placeholder="Название новой команды..."
                   maxLength={24}
-                  className="min-h-[44px] min-w-[160px] flex-1 rounded-xl border border-white/[0.08] bg-[#05070E] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3.5 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:min-w-[160px] sm:flex-1 sm:text-sm"
                 />
-                <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#05070E] px-2.5 py-2">
-                  {TEAM_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setNewTeamColor(c)}
-                      aria-label={`Цвет ${c}`}
-                      className={`h-5 w-5 cursor-pointer rounded-full transition ${
-                        newTeamColor === c
-                          ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-[#05070E]"
-                          : "opacity-65 hover:opacity-100"
-                      }`}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+                  <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#05070E] px-2.5 py-2">
+                    {TEAM_COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setNewTeamColor(c)}
+                        aria-label={`Цвет ${c}`}
+                        className={`h-5 w-5 cursor-pointer rounded-full transition ${
+                          newTeamColor === c
+                            ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-[#05070E]"
+                            : "opacity-65 hover:opacity-100"
+                        }`}
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#3B82F6] px-4 text-xs font-bold text-white transition hover:brightness-110"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Создать
+                  </button>
                 </div>
-                <button
-                  type="submit"
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#3B82F6] px-4 text-xs font-bold text-white transition hover:brightness-110"
-                >
-                  <Plus className="h-4 w-4" />
-                  Создать
-                </button>
               </form>
             )}
 
@@ -864,15 +886,33 @@ export function LobbyView() {
                             {team.name}
                           </h3>
                         </div>
-                        <span
-                          className={`shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-bold ${
-                            team.ready
-                              ? "border border-[#10B981]/35 bg-[#10B981]/15 text-[#10B981]"
-                              : "border border-white/[0.08] bg-[#10172A] text-slate-400"
-                          }`}
-                        >
-                          {team.ready ? "Готовы" : "Ожидание"}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span
+                            className={`shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                              team.ready
+                                ? "border border-[#10B981]/35 bg-[#10B981]/15 text-[#10B981]"
+                                : "border border-white/[0.08] bg-[#10172A] text-slate-400"
+                            }`}
+                          >
+                            {team.ready ? "Готовы" : "Ожидание"}
+                          </span>
+                          {isHost && snapshot.teams.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                sendAction({
+                                  type: "delete_team",
+                                  team_id: team.team_id,
+                                })
+                              }
+                              title="Удалить команду"
+                              aria-label="Удалить команду"
+                              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/[0.08] bg-[#10172A] text-slate-400 transition hover:border-[#F43F5E]/40 hover:bg-[#F43F5E]/15 hover:text-[#F43F5E]"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <ul className="mb-3 space-y-1.5">
@@ -1016,42 +1056,51 @@ export function LobbyView() {
             ) : (
               <div className="space-y-4">
                 {/* 3-Tab Segmented Control */}
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.08] bg-[#05070E] p-1">
+                <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#05070E] p-1 sm:gap-1.5">
                   <button
                     type="button"
                     onClick={() => setPackTab("ai")}
-                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold transition ${
+                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-1.5 py-1.5 text-xs font-bold transition sm:px-2 ${
                       packTab === "ai"
                         ? "bg-[#F5B841] text-[#05070E] shadow-md"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">✨ Сгенерировать ИИ</span>
+                    <span className="sm:hidden">ИИ-пак</span>
+                    <span className="hidden truncate sm:inline">
+                      Сгенерировать ИИ
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPackTab("history")}
-                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold transition ${
+                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-1.5 py-1.5 text-xs font-bold transition sm:px-2 ${
                       packTab === "history"
                         ? "bg-[#F5B841] text-[#05070E] shadow-md"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
                     <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">📚 История паков</span>
+                    <span className="sm:hidden">История</span>
+                    <span className="hidden truncate sm:inline">
+                      История паков
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPackTab("themes")}
-                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold transition ${
+                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-1.5 py-1.5 text-xs font-bold transition sm:px-2 ${
                       packTab === "themes"
                         ? "bg-[#F5B841] text-[#05070E] shadow-md"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
                     <Layers className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">🧩 Конструктор из тем</span>
+                    <span className="sm:hidden">Из тем</span>
+                    <span className="hidden truncate sm:inline">
+                      Конструктор тем
+                    </span>
                   </button>
                 </div>
 
@@ -1067,7 +1116,7 @@ export function LobbyView() {
                         value={topicPrompt}
                         onChange={(e) => setTopicPrompt(e.target.value)}
                         placeholder="Опишите темы, эпоху, стиль юмора..."
-                        className="w-full rounded-xl border border-white/[0.08] bg-[#05070E] p-3 text-sm text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.08] bg-[#05070E] p-3 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
                       />
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {TOPIC_PRESETS.map((preset) => (
@@ -1088,9 +1137,9 @@ export function LobbyView() {
                     </div>
 
                     {/* Difficulty & Size */}
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                       <div>
-                        <label className="typo-label mb-1 block text-slate-400">
+                        <label className="typo-label mb-1 block truncate text-slate-400">
                           Сложность
                         </label>
                         <select
@@ -1100,7 +1149,7 @@ export function LobbyView() {
                               e.target.value as "easy" | "medium" | "hard",
                             )
                           }
-                          className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none"
+                          className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-2 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none sm:px-3"
                         >
                           <option value="easy">Лёгкая</option>
                           <option value="medium">Средняя</option>
@@ -1108,7 +1157,7 @@ export function LobbyView() {
                         </select>
                       </div>
                       <div>
-                        <label className="typo-label mb-1 block text-slate-400">
+                        <label className="typo-label mb-1 block truncate text-slate-400">
                           Раундов
                         </label>
                         <select
@@ -1116,7 +1165,7 @@ export function LobbyView() {
                           onChange={(e) =>
                             setRoundsCount(Number(e.target.value))
                           }
-                          className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none"
+                          className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-2 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none sm:px-3"
                         >
                           <option value={1}>1 раунд</option>
                           <option value={2}>2 раунда</option>
@@ -1124,7 +1173,7 @@ export function LobbyView() {
                         </select>
                       </div>
                       <div>
-                        <label className="typo-label mb-1 block text-slate-400">
+                        <label className="typo-label mb-1 block truncate text-slate-400">
                           Тем / раунд
                         </label>
                         <select
@@ -1132,7 +1181,7 @@ export function LobbyView() {
                           onChange={(e) =>
                             setThemesPerRound(Number(e.target.value))
                           }
-                          className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none"
+                          className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-2 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none sm:px-3"
                         >
                           <option value={4}>4 темы</option>
                           <option value={5}>5 тем</option>
@@ -1152,7 +1201,7 @@ export function LobbyView() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {FEATURED_MODELS.map((m) => {
                           const active =
                             !customModelId.trim() && selectedModelId === m.id;
@@ -1852,21 +1901,32 @@ export function LobbyView() {
                   </div>
                 </div>
 
+                {/* Empty Teams Warning */}
+                {emptyTeams.length > 0 && (
+                  <div className="rounded-xl border border-[#F5B841]/40 bg-[#F5B841]/10 px-3.5 py-2.5 text-xs font-semibold text-amber-200">
+                    Есть пустые команды (
+                    {emptyTeams.map((t) => t.name).join(", ")}) — удалите их
+                    корзиной или дождитесь игроков
+                  </div>
+                )}
+
                 {/* Start Game CTA */}
                 <button
                   type="button"
-                  disabled={!snapshot.pack_title}
+                  disabled={!canStartGame}
                   onClick={() => sendAction({ type: "start_game" })}
                   className={`flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                    allTeamsReady && snapshot.pack_title
+                    allTeamsReady && canStartGame
                       ? "bg-[#10B981] text-[#05070E] shadow-lg shadow-[#10B981]/25 hover:brightness-105"
                       : "bg-[#10B981]/85 text-[#05070E] hover:bg-[#10B981]"
                   }`}
                 >
                   <Play className="h-4 w-4" />
-                  {snapshot.pack_title
-                    ? "Начать игру!"
-                    : "Сначала выберите или сгенерируйте пак"}
+                  {!snapshot.pack_title
+                    ? "Сначала выберите или сгенерируйте пак"
+                    : emptyTeams.length > 0
+                      ? "Удалите пустые команды для старта"
+                      : "Начать игру!"}
                 </button>
               </div>
             </SpotlightCard>

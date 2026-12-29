@@ -352,6 +352,7 @@ export type ClientWsAction =
   | { type: "ping" }
   | { type: "update_settings"; settings: Partial<RoomSettings> }
   | { type: "create_team"; name: string; color?: string }
+  | { type: "delete_team"; team_id: string }
   | { type: "join_team"; team_id: string }
   | { type: "leave_team" }
   | { type: "set_captain"; player_id: string }

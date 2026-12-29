@@ -191,3 +191,99 @@ def test_pack_history_and_theme_assembler(tmp_path: Path, monkeypatch) -> None:
     assert r_asm.status_code == 200
     assert r_asm.json()["pack_title"] == "Мой микс тем"
     shutil.rmtree(tmp_path, ignore_errors=True)
+
+
+def test_delete_team_and_block_start_with_empty_team() -> None:
+    """Verify host can delete teams in LOBBY, cannot delete last team, and cannot start with empty teams."""
+    client = TestClient(app)
+
+    created = client.post("/api/rooms", json={"host_name": "Хост", "host_mode": "ai"}).json()
+    code, host_token, inv = created["room_code"], created["session_token"], created["invite_token"]
+    p2_token = client.post(
+        f"/api/rooms/{code}/join", json={"player_name": "Гость", "invite_token": inv}
+    ).json()["session_token"]
+
+    assert (
+        client.post(f"/api/rooms/{code}/pack/demo", headers={"Authorization": f"Bearer {host_token}"}).status_code
+        == 200
+    )
+
+    def recv_until(ws, predicate, limit: int = 15):
+        for _ in range(limit):
+            msg = ws.receive_json()
+            if predicate(msg):
+                return msg
+        raise AssertionError("Expected message not received")
+
+    with client.websocket_connect(f"/ws/{code}?token={host_token}") as ws_host, client.websocket_connect(
+        f"/ws/{code}?token={p2_token}"
+    ) as ws_guest:
+        snap_h = ws_host.receive_json()["data"]
+        ws_guest.receive_json()
+        assert len(snap_h["teams"]) == 2
+
+        # Host creates a 3rd empty team
+        ws_host.send_json({"type": "create_team", "name": "Лишняя команда"})
+        snap_h = recv_until(ws_host, lambda m: m["type"] == "snapshot" and len(m["data"]["teams"]) == 3)["data"]
+        extra_tid = next(t["team_id"] for t in snap_h["teams"] if t["name"] == "Лишняя команда")
+
+        # Non-host cannot delete a team
+        ws_guest.send_json({"type": "delete_team", "team_id": extra_tid})
+        toast_g = recv_until(ws_guest, lambda m: m["type"] == "toast")
+        assert "Только хост" in toast_g["message"]
+
+        # Starting game while an empty team exists MUST be blocked
+        ws_host.send_json({"type": "start_game"})
+        toast_empty = recv_until(ws_host, lambda m: m["type"] == "toast")
+        assert "пустой командой" in toast_empty["message"]
+
+        # Host deletes the empty 3rd team
+        ws_host.send_json({"type": "delete_team", "team_id": extra_tid})
+        snap_h = recv_until(ws_host, lambda m: m["type"] == "snapshot" and len(m["data"]["teams"]) == 2)["data"]
+
+        # Delete 2nd team (which has Guest) -> Guest becomes unassigned, 1 team remains
+        t2_id = snap_h["teams"][1]["team_id"]
+        ws_host.send_json({"type": "delete_team", "team_id": t2_id})
+        snap_h = recv_until(ws_host, lambda m: m["type"] == "snapshot" and len(m["data"]["teams"]) == 1)["data"]
+        last_tid = snap_h["teams"][0]["team_id"]
+
+        # Cannot delete the last remaining team
+        ws_host.send_json({"type": "delete_team", "team_id": last_tid})
+        toast_last = recv_until(ws_host, lambda m: m["type"] == "toast")
+        assert "хотя бы одна команда" in toast_last["message"]
+
+        # Now 1 team exists and has a player (no empty teams) -> start_game succeeds
+        ws_host.send_json({"type": "start_game"})
+        started = recv_until(ws_host, lambda m: m["type"] == "snapshot" and m["data"]["phase"] == "ROUND_INTRO")
+        assert started["data"]["phase"] == "ROUND_INTRO"
+
+
+def test_pack_generator_prompts_enforce_topic_and_tone() -> None:
+    """Verify AI pack prompts prioritize user topic_prompt and 18+ / dark humor fidelity."""
+    from backend.ai.pack_generator import _build_planning_prompts, _build_theme_prompts
+    from backend.schemas import PackGenerateRequest
+
+    req = PackGenerateRequest(
+        topic_prompt="черный юмор и 18+",
+        rounds_count=1,
+        themes_per_round=5,
+        difficulty="medium",
+        include_multimedia=True,
+        sigame_fun_mode=True,
+    )
+    plan_sys, plan_usr = _build_planning_prompts(req)
+    assert "черный юмор и 18+" in plan_usr
+    assert "ПРИОРИТЕТ ТЕМЫ ЗАПРОСА" in plan_sys
+    assert "НЕ навязывай музыкальные/клиповые темы" in plan_sys
+    assert "18+" in plan_sys
+
+    theme_sys, theme_usr = _build_theme_prompts(
+        req=req,
+        round_number=1,
+        theme_title="Премии Дарвина",
+        theme_desc="Самые абсурдные нелепые смерти",
+        style_hint="normal",
+    )
+    assert "черный юмор и 18+" in theme_usr
+    assert "без ханжеской самоцензуры" in theme_sys
+    assert "не пихай поп-песни в немузыкальные темы" in theme_sys
