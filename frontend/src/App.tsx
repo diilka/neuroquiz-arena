@@ -22,6 +22,12 @@ import { TeamSidebarAndChat } from "./components/TeamSidebarAndChat";
 import { SpecialsOverlay } from "./components/SpecialsOverlay";
 import { FinalAndSummaryView } from "./components/FinalAndSummaryView";
 import { HostControlBar } from "./components/HostControlBar";
+import {
+  AuroraBackground,
+  ClickSpark,
+  ShinyText,
+  StudioErrorBoundary,
+} from "./components/reactbits";
 
 function getPhaseTitle(phase: string, roundNumber: number): string {
   if (phase.startsWith("FINAL_")) return "Финал";
@@ -44,8 +50,8 @@ function AudioControls({
 }) {
   return (
     <div
-      className={`flex items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-900/80 px-2.5 py-1.5 backdrop-blur-md ${
-        compact ? "" : "h-9"
+      className={`flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0B101E]/90 px-2.5 py-1.5 backdrop-blur-md ${
+        compact ? "h-8" : "h-9"
       }`}
     >
       <button
@@ -53,12 +59,12 @@ function AudioControls({
         onClick={onToggleMute}
         title={muted ? "Включить звук" : "Выключить звук"}
         aria-label={muted ? "Включить звук" : "Выключить звук"}
-        className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-300 transition hover:bg-slate-800 hover:text-white"
+        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
       >
         {muted || volume === 0 ? (
-          <VolumeX className="h-4 w-4 text-rose-400" />
+          <VolumeX className="h-4 w-4 text-[#F43F5E]" />
         ) : (
-          <Volume2 className="h-4 w-4 text-amber-300" />
+          <Volume2 className="h-4 w-4 text-[#F5B841]" />
         )}
       </button>
       <input
@@ -75,7 +81,7 @@ function AudioControls({
           onVolumeChange(next);
         }}
         aria-label="Громкость"
-        className="h-1.5 w-16 cursor-pointer accent-amber-400 sm:w-20"
+        className="h-1.5 w-16 cursor-pointer accent-[#F5B841] sm:w-20"
       />
     </div>
   );
@@ -132,6 +138,14 @@ export function App() {
     return `${window.location.origin}/?${params.toString()}`;
   }, [snapshot?.qr_join_url, snapshot?.room_code, roomCode, inviteToken]);
 
+  const me = useMemo(
+    () =>
+      snapshot?.players.find(
+        (p) => p.player_id === (snapshot.you_player_id ?? playerId),
+      ) ?? null,
+    [snapshot, playerId],
+  );
+
   const handleCopyInvite = async () => {
     if (!inviteUrl) return;
     try {
@@ -144,14 +158,6 @@ export function App() {
     }
   };
 
-  const me = useMemo(
-    () =>
-      snapshot?.players.find(
-        (p) => p.player_id === (snapshot.you_player_id ?? playerId),
-      ) ?? null,
-    [snapshot, playerId],
-  );
-
   const isHost = Boolean(
     snapshot &&
       (me?.player_id === snapshot.host_player_id ||
@@ -163,6 +169,8 @@ export function App() {
     !snapshot ||
     snapshot.phase === "LOBBY" ||
     snapshot.phase === "PACK_GENERATION";
+
+  const boundaryResetKey = `${snapshot?.room_code ?? "init"}:${snapshot?.phase ?? "none"}`;
 
   const renderMainStage = () => {
     if (!snapshot) return null;
@@ -228,198 +236,221 @@ export function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#06102b] text-slate-100">
+    <ClickSpark
+      sparkColor="#F5B841"
+      className="relative min-h-[100dvh] bg-[#05070E] text-slate-100"
+    >
+      <AuroraBackground />
       <Toaster richColors position="top-center" theme="dark" />
 
-      {isLobbyPhase ? (
-        <div className="relative min-h-[100dvh]">
-          <div className="fixed top-3 right-3 z-40 pt-[env(safe-area-inset-top)]">
-            <AudioControls
-              compact
-              muted={muted}
-              volume={volume}
-              onToggleMute={() => setMuted(!muted)}
-              onVolumeChange={setVolume}
-            />
+      <div className="relative z-10 min-h-[100dvh]">
+        {isLobbyPhase ? (
+          <div className="relative min-h-[100dvh]">
+            <div className="fixed top-3 right-4 z-40 pt-[env(safe-area-inset-top)]">
+              <AudioControls
+                compact
+                muted={muted}
+                volume={volume}
+                onToggleMute={() => setMuted(!muted)}
+                onVolumeChange={setVolume}
+              />
+            </div>
+            <StudioErrorBoundary
+              resetKey={boundaryResetKey}
+              fallbackTitle="Ошибка отображения лобби"
+            >
+              <LobbyView />
+            </StudioErrorBoundary>
           </div>
-          <LobbyView />
-        </div>
-      ) : (
-        <div className="flex min-h-[100dvh] flex-col lg:h-[100dvh] lg:overflow-hidden">
-          {/* Compact Top Studio Header */}
-          <header className="sticky top-0 z-30 shrink-0 border-b border-amber-400/20 bg-[#06102b]/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
-            <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-5">
-              {/* Left: Title & Round */}
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-amber-400/15 text-amber-300">
-                  <Tv className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h1 className="truncate text-sm font-black tracking-tight text-white sm:text-base">
-                      {snapshot.pack_title || "Своя Игра: НейроПак"}
+        ) : (
+          <div className="flex min-h-[100dvh] flex-col lg:h-[100dvh] lg:overflow-hidden">
+            {/* Monolithic Compact Studio Header */}
+            <header className="sticky top-0 z-30 shrink-0 border-b border-white/[0.08] bg-[#080C17]/85 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+              <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between gap-2 px-3 sm:px-6">
+                {/* Left: Studio Icon, Game Title & Phase Badge */}
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#F5B841]/35 bg-[#F5B841]/10 text-[#F5B841]">
+                    <Tv className="h-4 w-4" />
+                  </div>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <h1 className="truncate text-sm font-extrabold tracking-tight sm:text-base">
+                      <ShinyText
+                        text={snapshot.pack_title || "Своя Игра: НейроПак"}
+                        speed={5}
+                      />
                     </h1>
-                    <span className="shrink-0 rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-black tracking-wider text-amber-300 uppercase">
+                    <span className="typo-label shrink-0 rounded-xl border border-[#F5B841]/35 bg-[#F5B841]/10 px-2.5 py-1 text-[#F5B841]">
                       {getPhaseTitle(snapshot.phase, snapshot.round_number)}
                     </span>
                   </div>
                 </div>
-              </div>
 
-              {/* Right: Room Badge + QR + Status + Pause + Audio + Leave */}
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                {snapshot.paused && (
-                  <span className="inline-flex animate-pulse items-center gap-1 rounded-xl border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 text-xs font-black tracking-wider text-amber-200 uppercase">
-                    <Pause className="h-3.5 w-3.5" />
-                    ПАУЗА
-                  </span>
-                )}
-
-                {/* Room Code Copy + QR Button */}
-                <div className="flex items-center overflow-hidden rounded-xl border border-blue-400/25 bg-[#0c1e4f]/90">
-                  <button
-                    type="button"
-                    onClick={handleCopyInvite}
-                    title="Скопировать инвайт-ссылку"
-                    className="flex h-8 items-center gap-1.5 px-2.5 font-mono text-xs font-black tracking-widest text-amber-300 transition hover:bg-blue-900/50"
-                  >
-                    <span>{snapshot.room_code}</span>
-                    {copiedInvite ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 text-slate-300" />
-                    )}
-                  </button>
-                  <div className="h-4 w-px bg-blue-400/25" />
-                  <button
-                    type="button"
-                    onClick={() => qrDialogRef.current?.showModal()}
-                    title="QR-код для входа в комнату"
-                    aria-label="Открыть QR-код комнаты"
-                    className="flex h-8 items-center justify-center px-2.5 text-slate-200 transition hover:bg-blue-900/50 hover:text-amber-300"
-                  >
-                    <QrCode className="h-4 w-4" />
-                  </button>
-                </div>
-
-                {/* WebSocket Status */}
-                <div
-                  className={`flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold ${
-                    wsConnected
-                      ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                      : "border-rose-500/40 bg-rose-500/15 text-rose-300"
-                  }`}
-                >
-                  {wsConnected ? (
-                    <>
-                      <Wifi className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Онлайн</span>
-                    </>
-                  ) : (
-                    <>
-                      <WifiOff className="h-3.5 w-3.5 animate-pulse" />
-                      <span className="hidden sm:inline">
-                        Переподключение...
-                      </span>
-                    </>
+                {/* Right: Pause + Room Code + QR + Online + Audio + Leave */}
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                  {snapshot.paused && (
+                    <span className="typo-label inline-flex animate-pulse items-center gap-1 rounded-xl border border-[#F5B841]/50 bg-[#F5B841]/15 px-2.5 py-1 text-[#F5B841]">
+                      <Pause className="h-3.5 w-3.5" />
+                      ПАУЗА
+                    </span>
                   )}
+
+                  {/* Room Code + QR */}
+                  <div className="flex h-8 items-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B101E]">
+                    <button
+                      type="button"
+                      onClick={handleCopyInvite}
+                      title="Скопировать инвайт-ссылку"
+                      className="flex h-full cursor-pointer items-center gap-1.5 px-2.5 font-mono text-xs font-bold tracking-widest text-[#F5B841] tabular-nums transition hover:bg-white/[0.05]"
+                    >
+                      <span>{snapshot.room_code}</span>
+                      {copiedInvite ? (
+                        <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 text-slate-400" />
+                      )}
+                    </button>
+                    <div className="h-4 w-px bg-white/[0.08]" />
+                    <button
+                      type="button"
+                      onClick={() => qrDialogRef.current?.showModal()}
+                      title="QR-код для входа в комнату"
+                      aria-label="Открыть QR-код комнаты"
+                      className="flex h-full cursor-pointer items-center justify-center px-2.5 text-slate-300 transition hover:bg-white/[0.05] hover:text-[#F5B841]"
+                    >
+                      <QrCode className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {/* WebSocket Status */}
+                  <div
+                    className={`flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold ${
+                      wsConnected
+                        ? "border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]"
+                        : "border-[#F43F5E]/40 bg-[#F43F5E]/15 text-[#F43F5E]"
+                    }`}
+                  >
+                    {wsConnected ? (
+                      <>
+                        <Wifi className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Онлайн</span>
+                      </>
+                    ) : (
+                      <>
+                        <WifiOff className="h-3.5 w-3.5 animate-pulse" />
+                        <span className="hidden sm:inline">Связь...</span>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Audio Controls */}
+                  <div className="hidden sm:block">
+                    <AudioControls
+                      compact
+                      muted={muted}
+                      volume={volume}
+                      onToggleMute={() => setMuted(!muted)}
+                      onVolumeChange={setVolume}
+                    />
+                  </div>
+
+                  {/* Leave Room */}
+                  <button
+                    type="button"
+                    onClick={leaveRoom}
+                    title="Выйти из комнаты"
+                    aria-label="Выйти из комнаты"
+                    className="flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0B101E] px-2.5 text-xs font-semibold text-slate-300 transition hover:border-[#F43F5E]/45 hover:bg-[#F43F5E]/15 hover:text-rose-200"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span className="hidden md:inline">Выйти</span>
+                  </button>
                 </div>
+              </div>
+            </header>
 
-                {/* Audio Controls */}
-                <AudioControls
-                  compact
-                  muted={muted}
-                  volume={volume}
-                  onToggleMute={() => setMuted(!muted)}
-                  onVolumeChange={setVolume}
+            {/* Full-Width Widescreen TV Stage */}
+            <main className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col gap-3 px-3 py-3 sm:px-6 sm:py-3 lg:overflow-hidden">
+              <StudioErrorBoundary
+                resetKey={boundaryResetKey}
+                fallbackTitle="Ошибка трибуны команд"
+              >
+                <TeamSidebarAndChat
+                  snapshot={snapshot}
+                  draftAnswer={draftAnswer}
+                  onPickSuggestion={setDraftAnswer}
+                  onAction={sendAction}
                 />
+              </StudioErrorBoundary>
 
-                {/* Leave Room */}
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <StudioErrorBoundary
+                  resetKey={boundaryResetKey}
+                  fallbackTitle="Ошибка игровой сцены"
+                >
+                  {renderMainStage()}
+                </StudioErrorBoundary>
+              </div>
+            </main>
+
+            {/* Floating Host Control Bar */}
+            {isHost && (
+              <StudioErrorBoundary
+                resetKey={boundaryResetKey}
+                fallbackTitle="Ошибка панели ведущего"
+              >
+                <HostControlBar snapshot={snapshot} onAction={sendAction} />
+              </StudioErrorBoundary>
+            )}
+
+            {/* QR Invite Modal */}
+            <dialog
+              ref={qrDialogRef}
+              onClick={(e) => {
+                if (e.target === qrDialogRef.current) {
+                  qrDialogRef.current.close();
+                }
+              }}
+              className="m-auto w-full max-w-sm rounded-2xl border border-white/[0.12] bg-[#0B101E] p-6 text-slate-100 shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm"
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="typo-title text-white">Пригласить в игру</h2>
                 <button
                   type="button"
-                  onClick={leaveRoom}
-                  title="Выйти из комнаты"
-                  aria-label="Выйти из комнаты"
-                  className="flex h-8 items-center gap-1.5 rounded-xl border border-blue-400/25 bg-[#0c1e4f]/90 px-2.5 text-xs font-bold text-slate-200 transition hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-200"
+                  onClick={() => qrDialogRef.current?.close()}
+                  aria-label="Закрыть"
+                  className="cursor-pointer rounded-xl p-1.5 text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">Выйти</span>
+                  <X className="h-5 w-5" />
                 </button>
               </div>
-            </div>
-          </header>
-
-          {/* Full-Width Widescreen TV Stage */}
-          <main className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col gap-2 px-3 py-2 sm:px-5 sm:py-2.5 lg:overflow-hidden">
-            <TeamSidebarAndChat
-              snapshot={snapshot}
-              draftAnswer={draftAnswer}
-              onPickSuggestion={setDraftAnswer}
-              onAction={sendAction}
-            />
-
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              {renderMainStage()}
-            </div>
-          </main>
-
-          {/* Floating Host Control Bar */}
-          {isHost && (
-            <HostControlBar snapshot={snapshot} onAction={sendAction} />
-          )}
-
-          {/* QR Invite Modal */}
-          <dialog
-            ref={qrDialogRef}
-            onClick={(e) => {
-              if (e.target === qrDialogRef.current) {
-                qrDialogRef.current.close();
-              }
-            }}
-            className="m-auto w-full max-w-sm rounded-3xl border border-amber-400/30 bg-[#0c1e4f] p-6 text-slate-100 shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm"
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-black text-white">
-                Пригласить в игру
-              </h2>
-              <button
-                type="button"
-                onClick={() => qrDialogRef.current?.close()}
-                aria-label="Закрыть"
-                className="rounded-xl p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="flex flex-col items-center gap-4">
-              <div className="rounded-2xl bg-white p-3 shadow-lg">
-                <img
-                  src={`/api/qr?url=${encodeURIComponent(inviteUrl)}`}
-                  alt={`QR-код комнаты ${snapshot.room_code}`}
-                  className="h-52 w-52"
-                />
+              <div className="flex flex-col items-center gap-4">
+                <div className="rounded-2xl bg-white p-3 shadow-lg">
+                  <img
+                    src={`/api/qr?url=${encodeURIComponent(inviteUrl)}`}
+                    alt={`QR-код комнаты ${snapshot.room_code}`}
+                    className="h-52 w-52"
+                  />
+                </div>
+                <div className="text-center">
+                  <p className="typo-label text-slate-400">Код комнаты</p>
+                  <p className="mt-1 font-mono text-2xl font-extrabold tracking-[0.2em] text-[#F5B841] tabular-nums">
+                    {snapshot.room_code}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyInvite}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#F5B841] px-4 py-3 text-sm font-extrabold text-[#05070E] transition hover:brightness-105"
+                >
+                  <Copy className="h-4 w-4" />
+                  Скопировать ссылку
+                </button>
               </div>
-              <div className="text-center">
-                <p className="text-xs font-semibold tracking-wider text-slate-300 uppercase">
-                  Код комнаты
-                </p>
-                <p className="font-mono text-2xl font-black tracking-[0.2em] text-amber-300">
-                  {snapshot.room_code}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyInvite}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-950 transition hover:bg-amber-300"
-              >
-                <Copy className="h-4 w-4" />
-                Скопировать ссылку
-              </button>
-            </div>
-          </dialog>
-        </div>
-      )}
-    </div>
+            </dialog>
+          </div>
+        )}
+      </div>
+    </ClickSpark>
   );
 }
 

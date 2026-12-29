@@ -555,6 +555,28 @@ class GameRoom:
             return True
         return False
 
+    def _can_select_cell(self, player: PlayerInternal | None, is_host: bool) -> bool:
+        if self.phase != "BOARD_SELECT" or player is None:
+            return False
+        if self.settings.host_mode == "human" and is_host:
+            return True
+        if self.selecting_team_id is not None and player.team_id == self.selecting_team_id:
+            return True
+        # Fallback so the game never stalls if no connected players remain in selecting_team_id
+        if not self.selecting_team_id or not any(
+            m.connected for m in self.get_team_members(self.selecting_team_id)
+        ):
+            return is_host
+        return False
+
+    def _can_submit_answer(self, player: PlayerInternal | None) -> bool:
+        aq = self.active_question
+        if player is None or aq is None or not aq.answering_team_id:
+            return False
+        if self.phase not in ("TEAM_ANSWER_INPUT", "SOLO_ANSWER_INPUT"):
+            return False
+        return player.team_id == aq.answering_team_id
+
     def _active_teams(self) -> list[TeamInternal]:
         """Return teams that have at least one player, or all teams if none have players."""
         non_empty = [t for t in self.teams.values() if self.get_team_members(t.team_id)]
@@ -808,6 +830,10 @@ class GameRoom:
             room_has_byok_key=bool(self.byok_key),
             has_password=bool(self.password),
             qr_join_url=qr_url,
+            can_select_cell=self._can_select_cell(
+                viewer, bool(viewer and viewer.player_id == self.host_player_id)
+            ),
+            can_submit_answer=self._can_submit_answer(viewer),
         )
 
     async def _send_to_player(self, player_id: str, payload: dict[str, Any]) -> None:
@@ -870,6 +896,29 @@ class GameRoom:
         )
         if self.phase == "PACK_GENERATION":
             self.phase = "LOBBY"
+
+    async def ensure_pack_media_resolved(self, pack: GamePack) -> None:
+        """Re-resolve media into MEDIA_CACHE for questions whose tokens are missing or evicted."""
+        from backend.media.resolver import MEDIA_CACHE, resolve_question_media
+
+        to_resolve: list[QuestionItem] = []
+        for rnd in pack.rounds:
+            for theme in rnd.themes:
+                for q in theme.questions:
+                    if q.media_kind != "none" and (
+                        not q.media_token or MEDIA_CACHE.get(q.media_token) is None
+                    ):
+                        to_resolve.append(q)
+        if not to_resolve:
+            return
+
+        sem = asyncio.Semaphore(6)
+
+        async def _resolve_one(q: QuestionItem) -> None:
+            async with sem:
+                await resolve_question_media(q)
+
+        await asyncio.gather(*(_resolve_one(q) for q in to_resolve), return_exceptions=True)
 
     def start_generation(
         self, req: PackGenerateRequest, override_key: SecretKey | None = None
@@ -935,6 +984,12 @@ class GameRoom:
                     await asyncio.gather(*media_tasks, return_exceptions=True)
 
             self.load_pack(pack)
+            try:
+                from backend.packs_store import save_pack_to_history
+
+                save_pack_to_history(pack, model_id=req.model_id)
+            except Exception:
+                logger.exception("Failed to save generated pack %s to history", pack.pack_id)
             await self.broadcast_snapshot()
             await self.broadcast_toast("ИИ-пак успешно сгенерирован!", "success")
         except asyncio.CancelledError:
@@ -955,6 +1010,17 @@ class GameRoom:
     # Player Connection Lifecycle
     # ------------------------------------------------------------------
 
+    def _auto_assign_team(self, player: PlayerInternal) -> None:
+        """Assign a player without a team to the existing team with the fewest members."""
+        if player.role != "player" or player.team_id is not None or not self.teams:
+            return
+        target_team = min(
+            self.teams.values(),
+            key=lambda t: len(self.get_team_members(t.team_id)),
+        )
+        player.team_id = target_team.team_id
+        self._ensure_team_captain(target_team.team_id)
+
     def add_or_reconnect_player(
         self,
         player_name: str,
@@ -968,6 +1034,7 @@ class GameRoom:
             p = self.players[existing_session_token]
             if player_name.strip():
                 p.name = player_name.strip()[:32]
+            self._auto_assign_team(p)
             return p
 
         pid = f"p_{uuid.uuid4().hex[:8]}"
@@ -987,6 +1054,7 @@ class GameRoom:
             connected=False,
         )
         self.players[token] = player
+        self._auto_assign_team(player)
         return player
 
     async def connect_ws(self, player: PlayerInternal, ws: WebSocket) -> None:
@@ -1292,11 +1360,7 @@ class GameRoom:
                 if self.phase != "BOARD_SELECT":
                     return
                 cell_id = str(action.get("cell_id", ""))
-                can_select = is_host or (
-                    self.selecting_team_id is not None
-                    and self._can_act_for_team(player, self.selecting_team_id, require_captain=True)
-                )
-                if not can_select:
+                if not self._can_select_cell(player, is_host):
                     return
                 await self._select_cell(cell_id)
                 return
@@ -1353,14 +1417,10 @@ class GameRoom:
                 return
 
             if action_type == "submit_answer":
-                if self.phase not in ("TEAM_ANSWER_INPUT", "SOLO_ANSWER_INPUT") or not self.active_question:
+                if not self._can_submit_answer(player):
                     return
                 aq = self.active_question
-                if not aq.answering_team_id or player.team_id != aq.answering_team_id:
-                    return
-                if self.phase == "TEAM_ANSWER_INPUT":
-                    if player.player_id != aq.answering_player_id and not player.is_captain:
-                        return
+                assert aq is not None
                 answer_text = str(action.get("answer", "")).strip()
                 aq.submitted_answer = answer_text
                 aq.answering_player_id = aq.answering_player_id or player.player_id
@@ -1536,6 +1596,8 @@ class GameRoom:
             p.falsestart_locked = False
             p.fast_buzzes = 0
             p.correct_answers = 0
+            if p.role == "player" and p.team_id is None:
+                self._auto_assign_team(p)
         for rnd in self.pack.rounds:
             for theme in rnd.themes:
                 for q in theme.questions:
@@ -2072,6 +2134,12 @@ class GameRoom:
             self.active_question and self.active_question.last_verdict == "correct"
         )
         self.active_question = None
+        for t in self.teams.values():
+            t.blocked_for_question = False
+            t.cooldown_until = 0.0
+            t.has_submitted_all = False
+        for p in self.players.values():
+            p.falsestart_locked = False
         rnd = self._current_round()
         if rnd and any(not q.played for theme in rnd.themes for q in theme.questions):
             if self.settings.turn_mode == "by_turns" or not was_correct:
