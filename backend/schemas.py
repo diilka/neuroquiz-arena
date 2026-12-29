@@ -4,8 +4,25 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-QuestionType = Literal["standard", "no_risk", "cat_in_bag", "auction", "for_all"]
+QuestionType = Literal[
+    "standard",
+    "no_risk",
+    "stake_self",
+    "cat_in_bag",
+    "secret_public",
+    "secret_bonus",
+    "auction",
+    "for_all",
+]
 MediaKind = Literal["none", "image", "audio_clip", "muted_video"]
+MediaEffect = Literal[
+    "normal",
+    "audio_reversed",
+    "audio_fast",
+    "audio_slow",
+    "image_blur_reveal",
+    "video_bw",
+]
 HostMode = Literal["ai", "human"]
 FalsestartMode = Literal["balanced", "strict", "off"]
 BuzzerMode = Literal["any_member", "captain_only"]
@@ -43,6 +60,7 @@ class QuestionItem(BaseModel):
     type: QuestionType = "standard"
     cat_topic: str | None = None
     media_kind: MediaKind = "none"
+    media_effect: MediaEffect = "normal"
     media_query_en: str | None = None
     media_query_ru: str | None = None
     media_token: str | None = None
@@ -103,10 +121,12 @@ class PackGenerateRequest(BaseModel):
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     rounds_count: int = 3
     themes_per_round: int = 5
-    model_id: str = "google/gemini-2.5-flash"
+    model_id: str = "deepseek/deepseek-chat"
+    judge_model_id: str = ""
     key_mode: KeyMode = "server"
     server_pin: str = ""
     include_multimedia: bool = True
+    sigame_fun_mode: bool = True
 
 
 class GenerationProgress(BaseModel):
@@ -200,6 +220,7 @@ class ActiveQuestionPublic(BaseModel):
     price: int
     type: QuestionType
     media_kind: MediaKind
+    media_effect: MediaEffect = "normal"
     media_url: str | None = None
     clip_duration_sec: int = 8
     unmute_media: bool = False
@@ -233,6 +254,7 @@ class CatStatePublic(BaseModel):
     giver_team_id: str
     target_team_id: str | None = None
     secret_topic: str | None = None
+    can_keep_self: bool = False
     price_options: list[int] = Field(default_factory=list)
 
 
@@ -302,3 +324,5 @@ class PublicRoomSnapshot(BaseModel):
     host_spoiler: HostSpoilerPayload | None = None
     server_has_ai_key: bool = False
     room_has_byok_key: bool = False
+    has_password: bool = False
+    qr_join_url: str = ""

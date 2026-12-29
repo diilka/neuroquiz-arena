@@ -1,11 +1,22 @@
 export type QuestionType =
   | "standard"
   | "no_risk"
+  | "stake_self"
   | "cat_in_bag"
+  | "secret_public"
+  | "secret_bonus"
   | "auction"
   | "for_all";
 
 export type MediaKind = "none" | "image" | "audio_clip" | "muted_video";
+
+export type MediaEffect =
+  | "normal"
+  | "audio_reversed"
+  | "audio_fast"
+  | "audio_slow"
+  | "image_blur_reveal"
+  | "video_bw";
 
 export type HostMode = "ai" | "human";
 
@@ -43,6 +54,7 @@ export interface QuestionItem {
   type: QuestionType;
   cat_topic: string | null;
   media_kind: MediaKind;
+  media_effect: MediaEffect;
   media_query_en: string | null;
   media_query_ru: string | null;
   media_token: string | null;
@@ -92,9 +104,11 @@ export interface PackGenerateRequest {
   rounds_count: number;
   themes_per_round: number;
   model_id: string;
+  judge_model_id?: string;
   key_mode: KeyMode;
   server_pin: string;
   include_multimedia: boolean;
+  sigame_fun_mode: boolean;
 }
 
 export interface GenerationProgress {
@@ -176,6 +190,7 @@ export interface ActiveQuestionPublic {
   price: number;
   type: QuestionType;
   media_kind: MediaKind;
+  media_effect: MediaEffect;
   media_url: string | null;
   clip_duration_sec: number;
   unmute_media: boolean;
@@ -205,6 +220,7 @@ export interface CatStatePublic {
   giver_team_id: string;
   target_team_id: string | null;
   secret_topic: string | null;
+  can_keep_self: boolean;
   price_options: number[];
 }
 
@@ -272,6 +288,8 @@ export interface PublicRoomSnapshot {
   host_spoiler: HostSpoilerPayload | null;
   server_has_ai_key: boolean;
   room_has_byok_key: boolean;
+  has_password: boolean;
+  qr_join_url: string;
 }
 
 export interface ModelInfo {
@@ -288,6 +306,7 @@ export type SfxName =
   | "auction"
   | "no_risk"
   | "for_all"
+  | "secret_bonus"
   | "buzz_ready"
   | "buzz_win"
   | "falsestart"
@@ -324,7 +343,9 @@ export type ClientWsAction =
   | { type: "toggle_pause" }
   | { type: "next_phase" }
   | { type: "host_skip_question" }
-  | { type: "host_override_score"; team_id: string; score: number };
+  | { type: "host_override_score"; team_id: string; score: number }
+  | { type: "host_move_player"; player_id: string; team_id: string | null }
+  | { type: "host_transfer"; new_host_id: string };
 
 export type ServerWsMessage =
   | { type: "snapshot"; data: PublicRoomSnapshot }
