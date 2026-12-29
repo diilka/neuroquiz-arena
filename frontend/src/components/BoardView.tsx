@@ -88,42 +88,59 @@ export function BoardView() {
     }
   };
 
+  const nextTeam = useMemo(() => {
+    if (!snapshot || snapshot.teams.length < 2 || !selectingTeam) return null;
+    const idx = snapshot.teams.findIndex(
+      (t) => t.team_id === selectingTeam.team_id,
+    );
+    if (idx === -1) return null;
+    return snapshot.teams[(idx + 1) % snapshot.teams.length] ?? null;
+  }, [snapshot, selectingTeam]);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.12, ease: "easeOut" }}
-      className="tv-gpu mx-auto w-full max-w-7xl space-y-4 px-2 py-3 sm:px-6 sm:py-5"
+      className="tv-gpu mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col gap-2 px-1 py-1 sm:px-3 sm:py-1.5"
     >
       {/* Selecting Team Studio Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-400/35 bg-gradient-to-r from-[#0b1d4d] via-[#0e2561] to-[#081538] px-5 py-3.5 shadow-[0_6px_24px_rgba(4,9,26,0.7)]">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="rounded-xl border border-sky-400/40 bg-[#14327d] px-3 py-1.5 text-xs font-black tracking-wider text-sky-300 uppercase sm:text-sm">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/35 bg-gradient-to-r from-[#0b1d4d] via-[#0e2561] to-[#081538] px-4 py-2 shadow-[0_6px_24px_rgba(4,9,26,0.7)]">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="rounded-xl border border-sky-400/40 bg-[#14327d] px-3 py-1 text-xs font-black tracking-wider text-sky-300 uppercase">
             Раунд {snapshot.round_number}
           </span>
           {selectingTeam ? (
-            <div className="flex items-center gap-2.5 text-sm font-bold text-white sm:text-base">
-              <span className="text-blue-200/80">Выбирает:</span>
+            <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
+              <span className="text-xs font-black tracking-wider text-amber-300 uppercase">
+                ХОД:
+              </span>
               <span
-                className="inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1 text-sm font-black shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-0.5 text-sm font-black shadow-sm"
                 style={{
                   borderColor: selectingTeam.color,
                   backgroundColor: `${selectingTeam.color}30`,
                   color: "#fff",
                 }}
               >
-                <Crown className="h-4 w-4 text-amber-300" />
+                <Crown className="h-3.5 w-3.5 text-amber-300" />
                 {selectingTeam.name}
               </span>
+              {snapshot.settings.turn_mode === "by_turns" && nextTeam && (
+                <span className="hidden items-center gap-1 text-xs font-semibold text-blue-200/80 sm:inline-flex">
+                  → Далее:{" "}
+                  <strong className="text-white">{nextTeam.name}</strong>
+                </span>
+              )}
             </div>
           ) : (
-            <span className="text-sm font-bold text-blue-100 sm:text-base">
+            <span className="text-sm font-bold text-blue-100">
               Выбор вопроса
             </span>
           )}
         </div>
 
-        <div className="text-sm font-bold">
+        <div className="text-xs font-bold sm:text-sm">
           {canOpenCell ? (
             <span className="inline-flex items-center gap-1.5 text-amber-300">
               <Sparkles className="h-4 w-4" />
@@ -142,20 +159,22 @@ export function BoardView() {
         </div>
       </div>
 
-      {/* Desktop Widescreen Studio Grid (md+) */}
-      <div className="hidden space-y-3 md:block">
+      {/* Desktop Widescreen Studio Grid (md+) — 100dvh Zero-Scroll */}
+      <div
+        className="hidden min-h-0 flex-1 grid-rows-5 gap-2 md:grid"
+        style={{
+          gridTemplateRows: `repeat(${Math.max(1, snapshot.board.length)}, minmax(0, 1fr))`,
+        }}
+      >
         {snapshot.board.map((theme) => (
-          <div
-            key={theme.title}
-            className="grid min-h-[84px] grid-cols-12 gap-3 lg:min-h-[98px]"
-          >
-            <div className="col-span-4 flex items-center rounded-2xl border-2 border-sky-400/35 bg-gradient-to-r from-[#14327d] via-[#0e2561] to-[#0b1d4d] px-6 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_18px_rgba(4,9,26,0.65)]">
-              <span className="text-lg font-extrabold leading-tight tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] lg:text-2xl">
+          <div key={theme.title} className="grid min-h-0 grid-cols-12 gap-2">
+            <div className="col-span-4 flex min-h-0 items-center rounded-2xl border-2 border-sky-400/35 bg-gradient-to-r from-[#14327d] via-[#0e2561] to-[#0b1d4d] px-5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_18px_rgba(4,9,26,0.65)]">
+              <span className="line-clamp-2 text-base font-extrabold leading-tight tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] lg:text-xl xl:text-2xl">
                 {theme.title}
               </span>
             </div>
 
-            <div className="col-span-8 grid grid-cols-5 gap-3">
+            <div className="col-span-8 grid min-h-0 grid-cols-5 gap-2">
               {theme.cells.map((cell) => {
                 const isSuggested = suggestedSet.has(cell.cell_id);
                 const isOpening = openingCellId === cell.cell_id;
@@ -167,7 +186,7 @@ export function BoardView() {
                     type="button"
                     disabled={cell.played || !interactive}
                     onClick={() => handleCellClick(cell.cell_id, cell.played)}
-                    className={`relative flex min-h-[84px] flex-col items-center justify-center rounded-2xl border-2 transition-transform duration-75 lg:min-h-[98px] ${
+                    className={`relative flex h-full min-h-0 flex-col items-center justify-center rounded-2xl border-2 transition-transform duration-75 ${
                       cell.played
                         ? "cursor-default border-blue-950/50 bg-[#040a1c]/65 text-blue-950/30"
                         : isOpening
@@ -178,14 +197,14 @@ export function BoardView() {
                     }`}
                   >
                     {!cell.played && (
-                      <span className="text-2xl font-black tracking-tight tabular-nums text-amber-300 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)] sm:text-3xl lg:text-4xl">
+                      <span className="text-2xl font-black tracking-tight tabular-nums text-amber-300 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)] lg:text-3xl xl:text-4xl">
                         {cell.price}
                       </span>
                     )}
 
                     {!cell.played && isSuggested && (
-                      <span className="mt-1 rounded-full border border-sky-300/70 bg-sky-400/25 px-2.5 py-0.5 text-[11px] font-black text-sky-200">
-                        Совет команды
+                      <span className="mt-0.5 rounded-full border border-sky-300/70 bg-sky-400/25 px-2 py-0.5 text-[10px] font-black text-sky-200">
+                        Совет
                       </span>
                     )}
                   </button>

@@ -131,6 +131,7 @@ export interface RoomSettings {
   host_mode: HostMode;
   falsestart_mode: FalsestartMode;
   buzzer_mode: BuzzerMode;
+  turn_mode: "by_turns" | "classic";
   reading_wpm: number;
   buzz_window_sec: number;
   answer_time_sec: number;
@@ -196,6 +197,7 @@ export interface ActiveQuestionPublic {
   clip_duration_sec: number;
   unmute_media: boolean;
   visible_text: string;
+  reading_duration_sec: number;
   total_words: number;
   revealed_words: number;
   answering_team_id: string | null;

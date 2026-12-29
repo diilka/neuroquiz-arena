@@ -1212,6 +1212,48 @@ export function LobbyView() {
                       </select>
                     </div>
                   </div>
+
+                  {/* Turn Mode Switcher */}
+                  <div className="pt-1">
+                    <label className="mb-1.5 block text-[11px] font-semibold text-slate-300 uppercase">
+                      Очерёдность выбора вопросов
+                    </label>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {[
+                        {
+                          mode: "by_turns" as const,
+                          label: "🔄 По очереди команд (честный круг)",
+                        },
+                        {
+                          mode: "classic" as const,
+                          label: "🏆 Классика ТВ (выбирает угадавший)",
+                        },
+                      ].map((opt) => {
+                        const active =
+                          (snapshot.settings.turn_mode ?? "by_turns") ===
+                          opt.mode;
+                        return (
+                          <button
+                            key={opt.mode}
+                            type="button"
+                            onClick={() =>
+                              sendAction({
+                                type: "update_settings",
+                                settings: { turn_mode: opt.mode },
+                              })
+                            }
+                            className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
+                              active
+                                ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                                : "border-blue-400/25 bg-[#0c1e4f] text-slate-300 hover:border-blue-400/50 hover:text-white"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
                 {/* Timings & Reading Speed */}
