@@ -27,5 +27,6 @@ dist/
 .vscode/
 *.log
 
-# Persistent Pack History
+# Persistent Pack History & Local Agent Scratch
 data/
+.perplexicode/

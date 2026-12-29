@@ -48,12 +48,6 @@ const TOPIC_PRESETS = [
 
 const FEATURED_MODELS: ModelInfo[] = [
   {
-    id: "deepseek/deepseek-v4.1-flash-1017",
-    label: "DeepSeek V4.1 Flash (1017)",
-    tier: "$0.04 / $0.30 • Хит",
-    supports_strict_json: false,
-  },
-  {
     id: "deepseek/deepseek-v4.1-flash-1214",
     label: "DeepSeek V4.1 Flash (1214)",
     tier: "$0.015 / $0.06 • Ультра-эконом",
@@ -63,6 +57,12 @@ const FEATURED_MODELS: ModelInfo[] = [
     id: "tencent/hy4.1-flash",
     label: "Tencent Hy4.1 Flash",
     tier: "$0.035 / $0.14 • Молния",
+    supports_strict_json: true,
+  },
+  {
+    id: "mistralai/mistral-5-flash",
+    label: "Mistral 5 Flash",
+    tier: "$0.08 / $0.24 • Быстрая",
     supports_strict_json: true,
   },
   {
@@ -166,7 +166,7 @@ export function LobbyView() {
   const [roundsCount, setRoundsCount] = useState(2);
   const [themesPerRound, setThemesPerRound] = useState(5);
   const [selectedModelId, setSelectedModelId] = useState(
-    "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek/deepseek-v4.1-flash-1214",
   );
   const [customModelId, setCustomModelId] = useState("");
   const [modelSearch, setModelSearch] = useState("");

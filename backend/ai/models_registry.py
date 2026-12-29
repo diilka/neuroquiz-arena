@@ -13,17 +13,9 @@ _CACHE_TTL_SECONDS = 600.0
 
 POPULAR_MODELS: list[dict[str, Any]] = [
     {
-        "id": "deepseek/deepseek-v4.1-flash-1017",
-        "name": "DeepSeek V4.1 Flash (1017)",
-        "label": "DeepSeek V4.1 Flash 1017 — Дешёвый и быстрый хит ($0.04/$0.30)",
-        "tier": "fast",
-        "supports_strict_json": False,
-        "popular": True,
-    },
-    {
         "id": "deepseek/deepseek-v4.1-flash-1214",
         "name": "DeepSeek V4.1 Flash (1214)",
-        "label": "DeepSeek V4.1 Flash 1214 — Ультра-дешёвый ($0.015/$0.06)",
+        "label": "DeepSeek V4.1 Flash 1214 — Ультра-дешёвый хит ($0.015/$0.06)",
         "tier": "fast",
         "supports_strict_json": False,
         "popular": True,
