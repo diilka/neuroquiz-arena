@@ -1,0 +1,16 @@
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	# WebSocket connections (/ws/*)
+	@websockets {
+		path /ws/*
+	}
+	handle @websockets {
+		reverse_proxy app:8000
+	}
+
+	# REST API & SPA static frontend
+	handle {
+		reverse_proxy app:8000
+	}
+}
