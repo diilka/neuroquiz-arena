@@ -88,7 +88,7 @@ async def judge_player_answer(
     question: QuestionItem | FinalThemeItem,
     raw_answer: str,
     api_key: SecretKey | None,
-    model_id: str = "tencent/hy4.1-flash",
+    model_id: str = "deepseek/deepseek-v4.1-flash-1214",
     is_appeal: bool = False,
 ) -> tuple[bool, str]:
     """Evaluate a player answer using normalization, typo tolerance, and LLM judge."""
@@ -151,7 +151,7 @@ async def judge_player_answer(
     try:
         client = OpenRouterClient(api_key)
         result = await client.chat_json(
-            model_id=model_id or "tencent/hy4.1-flash",
+            model_id=model_id or "deepseek/deepseek-v4.1-flash-1214",
             system_prompt=system_prompt,
             user_prompt=user_prompt,
             temperature=0.0,

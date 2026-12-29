@@ -121,7 +121,7 @@ class PackGenerateRequest(BaseModel):
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     rounds_count: int = 3
     themes_per_round: int = 5
-    model_id: str = "deepseek/deepseek-v4.1-flash-1017"
+    model_id: str = "deepseek/deepseek-v4.1-flash-1214"
     judge_model_id: str = ""
     key_mode: KeyMode = "server"
     server_pin: str = ""
