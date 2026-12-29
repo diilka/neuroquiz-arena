@@ -211,6 +211,8 @@ class OpenRouterClient:
 
         use_response_format = model_supports_strict_json(model_id)
         use_fast_provider = fast_latency
+        use_low_reasoning = True
+        effective_max_tokens = max(max_tokens, 1800 if fast_latency else 6500)
         last_error: Exception | None = None
 
         async with httpx.AsyncClient(timeout=timeout) as client:
@@ -224,8 +226,10 @@ class OpenRouterClient:
                         {"role": "user", "content": user_prompt},
                     ],
                     "temperature": temperature,
-                    "max_tokens": max_tokens,
+                    "max_tokens": effective_max_tokens,
                 }
+                if use_low_reasoning:
+                    payload["reasoning"] = {"effort": "low"}
                 if use_response_format:
                     payload["response_format"] = {"type": "json_object"}
                 if use_fast_provider:
@@ -246,16 +250,19 @@ class OpenRouterClient:
                         continue
                     raise last_error from exc
 
-                if resp.status_code == 400 and (use_response_format or use_fast_provider):
-                    # Retry immediately without optional provider/response_format constraints.
+                if resp.status_code == 400 and (
+                    use_response_format or use_fast_provider or use_low_reasoning
+                ):
+                    # Retry immediately without optional provider/response_format/reasoning constraints.
                     use_response_format = False
                     use_fast_provider = False
+                    use_low_reasoning = False
                     try:
                         fallback_payload = {
                             "model": model_id,
                             "messages": payload["messages"],
                             "temperature": temperature,
-                            "max_tokens": max_tokens,
+                            "max_tokens": effective_max_tokens,
                         }
                         resp = await client.post(
                             f"{OPENROUTER_BASE_URL}/chat/completions",
@@ -286,14 +293,26 @@ class OpenRouterClient:
                         f"Ошибка OpenRouter HTTP {resp.status_code}: {detail}"
                     )
 
+                finish_reason: str | None = None
                 try:
                     data = resp.json()
-                    content = data["choices"][0]["message"]["content"]
-                    return extract_json_payload(content)
+                    choice = data["choices"][0]
+                    if isinstance(choice, dict):
+                        finish_reason = choice.get("finish_reason")
+                    msg_obj = choice.get("message") or {}
+                    content = msg_obj.get("content")
+                    if not content or not str(content).strip():
+                        # Fallback if a reasoning provider placed JSON output in reasoning field
+                        reasoning_text = msg_obj.get("reasoning") or msg_obj.get("reasoning_content") or ""
+                        if "{" in str(reasoning_text) and "}" in str(reasoning_text):
+                            content = str(reasoning_text)
+                    return extract_json_payload(str(content or ""))
                 except (KeyError, IndexError, TypeError, ValueError) as exc:
                     last_error = OpenRouterError(
                         f"Некорректный JSON-ответ модели {model_id}: {exc}"
                     )
+                    if finish_reason == "length" or "Пустой ответ" in str(exc):
+                        effective_max_tokens = min(effective_max_tokens * 2, 16000)
                     if attempt < _MAX_ATTEMPTS - 1:
                         await asyncio.sleep((0.8 * (2**attempt)) + random.uniform(0.05, 0.25))
                         continue

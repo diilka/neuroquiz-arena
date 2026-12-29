@@ -3,6 +3,8 @@ services:
     build: .
     env_file: .env
     restart: unless-stopped
+    volumes:
+      - packs_data:/app/data
     expose:
       - "8000"
     healthcheck:
@@ -36,5 +38,6 @@ services:
       - caddy_config:/config
 
 volumes:
+  packs_data:
   caddy_data:
   caddy_config:

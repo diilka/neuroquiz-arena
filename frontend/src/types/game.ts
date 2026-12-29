@@ -293,6 +293,35 @@ export interface PublicRoomSnapshot {
   room_has_byok_key: boolean;
   has_password: boolean;
   qr_join_url: string;
+  can_select_cell?: boolean;
+  can_submit_answer?: boolean;
+}
+
+export interface SavedThemeEntry {
+  theme_key: string;
+  pack_id: string;
+  pack_title: string;
+  title: string;
+  questions_count: number;
+  has_multimedia: boolean;
+  created_at: number;
+}
+
+export interface SavedPackSummary {
+  pack_id: string;
+  title: string;
+  model_id: string;
+  created_at: number;
+  rounds_count: number;
+  themes_count: number;
+  questions_count: number;
+  theme_titles: string[];
+}
+
+export interface AssemblePackRequest {
+  title: string;
+  theme_keys: string[];
+  themes_per_round: number;
 }
 
 export interface ModelInfo {

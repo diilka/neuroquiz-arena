@@ -22,13 +22,6 @@ export interface HostControlBarProps {
 }
 
 export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
-  const me = snapshot.players.find(
-    (p) => p.player_id === snapshot.you_player_id,
-  );
-  const isHost =
-    me?.player_id === snapshot.host_player_id || me?.role === "host";
-  const spoiler = snapshot.host_spoiler;
-
   const [spoilerOpen, setSpoilerOpen] = useState(true);
   const [manageOpen, setManageOpen] = useState(false);
   const [timingsOpen, setTimingsOpen] = useState(false);
@@ -42,6 +35,13 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
     snapshot.players[0]?.player_id ?? "",
   );
   const [moveTeamId, setMoveTeamId] = useState<string>("");
+
+  const me = snapshot.players.find(
+    (p) => p.player_id === snapshot.you_player_id,
+  );
+  const isHost =
+    me?.player_id === snapshot.host_player_id || me?.role === "host";
+  const spoiler = snapshot.host_spoiler;
 
   if (!isHost && !spoiler) {
     return null;
@@ -87,13 +87,13 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
     <div className="fixed bottom-4 left-4 z-40 flex max-w-[calc(100vw-6rem)] flex-col gap-2 sm:max-w-lg">
       {/* Human Host Spoiler Card */}
       {spoiler && snapshot.settings.host_mode === "human" && (
-        <div className="overflow-hidden rounded-2xl border border-amber-400/60 bg-[#06102b]/95 shadow-2xl backdrop-blur-md">
+        <div className="overflow-hidden rounded-2xl border border-[#F5B841]/35 bg-[#0B101E]/95 shadow-2xl backdrop-blur-md">
           <button
             type="button"
             onClick={() => setSpoilerOpen((v) => !v)}
-            className="flex w-full cursor-pointer items-center justify-between gap-2 bg-[#0c1e4f] px-4 py-2.5 text-xs font-black tracking-wider text-amber-300 uppercase"
+            className="flex w-full cursor-pointer items-center justify-between gap-2 border-b border-white/[0.08] bg-[#10172A] px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5B841] uppercase"
           >
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-2">
               <Eye className="h-4 w-4" />
               Карточка ведущего
             </span>
@@ -114,8 +114,8 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                 className="space-y-3 overflow-hidden p-4 text-sm"
               >
                 {spoiler.full_question_text && (
-                  <div className="rounded-xl border border-blue-400/25 bg-[#0c1e4f]/80 p-3">
-                    <div className="mb-1 text-[11px] font-bold tracking-wider text-blue-300 uppercase">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/70 p-3">
+                    <div className="typo-label mb-1 text-slate-400">
                       Текст вопроса
                     </div>
                     <p className="text-sm leading-snug font-semibold text-white sm:text-base">
@@ -124,30 +124,30 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                   </div>
                 )}
 
-                <div className="rounded-xl border border-emerald-400/40 bg-emerald-950/40 p-3">
-                  <div className="mb-0.5 text-[11px] font-bold tracking-wider text-emerald-300 uppercase">
+                <div className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 p-3">
+                  <div className="typo-label mb-0.5 text-[#10B981]">
                     Правильный ответ
                   </div>
-                  <div className="text-lg font-black text-emerald-200 sm:text-xl">
+                  <div className="text-lg font-extrabold text-emerald-100 sm:text-xl">
                     {spoiler.answer}
                   </div>
                 </div>
 
                 {spoiler.accepted_answers.length > 0 && (
-                  <div className="text-xs text-slate-200">
+                  <div className="text-xs text-slate-300">
                     <span className="font-bold text-slate-400">Синонимы: </span>
                     {spoiler.accepted_answers.join(", ")}
                   </div>
                 )}
 
                 {spoiler.comment && (
-                  <p className="text-xs text-slate-300">{spoiler.comment}</p>
+                  <p className="text-xs text-slate-400">{spoiler.comment}</p>
                 )}
 
                 {Object.keys(spoiler.for_all_submissions).length > 0 && (
-                  <div className="space-y-1 rounded-xl border border-blue-400/20 bg-[#0c1e4f]/70 p-2.5 text-xs">
-                    <div className="font-bold text-sky-300">
-                      Ответы команд:
+                  <div className="space-y-1 rounded-xl border border-white/[0.08] bg-[#10172A]/80 p-3 text-xs">
+                    <div className="typo-label text-[#3B82F6]">
+                      Ответы команд
                     </div>
                     {Object.entries(spoiler.for_all_submissions).map(
                       ([tid, ans]) => {
@@ -166,9 +166,9 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                 )}
 
                 {Object.keys(spoiler.final_answers).length > 0 && (
-                  <div className="space-y-1 rounded-xl border border-blue-400/20 bg-[#0c1e4f]/70 p-2.5 text-xs">
-                    <div className="font-bold text-amber-300">
-                      Финал (ставка / ответ):
+                  <div className="space-y-1 rounded-xl border border-white/[0.08] bg-[#10172A]/80 p-3 text-xs">
+                    <div className="typo-label text-[#F5B841]">
+                      Финал (ставка / ответ)
                     </div>
                     {Object.entries(spoiler.final_answers).map(([tid, ans]) => {
                       const t = snapshot.teams.find((x) => x.team_id === tid);
@@ -176,7 +176,8 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                       return (
                         <div key={tid} className="text-slate-100">
                           <span className="font-bold">{t?.name ?? tid}</span> (
-                          {w}): {ans}
+                          <span className="font-mono tabular-nums">{w}</span>):{" "}
+                          {ans}
                         </div>
                       );
                     })}
@@ -190,20 +191,20 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                       onClick={() =>
                         onAction({ type: "judge_answer", is_correct: true })
                       }
-                      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2 text-sm font-black text-slate-950 shadow-lg transition hover:bg-emerald-400 active:scale-[0.98]"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#10B981] px-3 py-2 text-xs font-extrabold text-[#05070E] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
                     >
-                      <CheckCircle2 className="h-5 w-5" />
-                      ✅ ВЕРНО
+                      <CheckCircle2 className="h-4 w-4" />
+                      ВЕРНО
                     </button>
                     <button
                       type="button"
                       onClick={() =>
                         onAction({ type: "judge_answer", is_correct: false })
                       }
-                      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-500 px-3 py-2 text-sm font-black text-white shadow-lg transition hover:bg-rose-400 active:scale-[0.98]"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#F43F5E] px-3 py-2 text-xs font-extrabold text-white shadow-lg transition hover:brightness-105 active:scale-[0.98]"
                     >
-                      <XCircle className="h-5 w-5" />
-                      ❌ НЕВЕРНО
+                      <XCircle className="h-4 w-4" />
+                      НЕВЕРНО
                     </button>
                   </div>
                 )}
@@ -211,7 +212,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                 <button
                   type="button"
                   onClick={() => onAction({ type: "next_phase" })}
-                  className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-blue-400/40 bg-blue-500/20 px-3 py-1.5 text-xs font-bold text-blue-100 transition hover:bg-blue-500/30"
+                  className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#3B82F6]/35 bg-[#3B82F6]/15 px-3 py-1.5 text-xs font-bold text-blue-100 transition hover:bg-[#3B82F6]/25"
                 >
                   <StepForward className="h-4 w-4" />
                   Вопрос дочитан / Дальше
@@ -230,12 +231,12 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.12 }}
-            className="space-y-3 rounded-2xl border border-amber-400/45 bg-[#06102b]/95 p-4 text-xs shadow-2xl backdrop-blur-md"
+            className="space-y-3 rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 p-4 text-xs shadow-2xl backdrop-blur-md"
           >
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-sm font-black text-amber-300">
+              <span className="flex items-center gap-1.5 text-sm font-bold text-[#F5B841]">
                 <Clock className="h-4 w-4" />
-                ⏱ Тайминги на лету
+                Тайминги на лету
               </span>
               <span className="text-[11px] text-slate-400">
                 Применяется сразу
@@ -244,7 +245,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
 
             {/* Reading speed */}
             <div>
-              <div className="mb-1.5 text-[11px] font-bold text-slate-300 uppercase">
+              <div className="typo-label mb-1.5 text-slate-400">
                 Скорость чтения текста
               </div>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -265,10 +266,10 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                           settings: { reading_wpm: opt.wpm },
                         })
                       }
-                      className={`min-h-[34px] cursor-pointer rounded-xl border px-2 font-bold transition ${
+                      className={`min-h-[36px] cursor-pointer rounded-xl border px-2 font-bold transition ${
                         active
-                          ? "border-amber-400 bg-amber-400 text-slate-950"
-                          : "border-blue-400/25 bg-[#0c1e4f] text-slate-200 hover:border-amber-400/50"
+                          ? "border-[#F5B841] bg-[#F5B841] text-[#05070E]"
+                          : "border-white/[0.08] bg-[#10172A] text-slate-200 hover:border-[#F5B841]/40"
                       }`}
                     >
                       {opt.label}
@@ -282,7 +283,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <span className="font-bold text-slate-300">Время на ответ</span>
-                <span className="font-mono text-sm font-black text-amber-300 tabular-nums">
+                <span className="font-mono text-sm font-extrabold text-[#F5B841] tabular-nums">
                   {snapshot.settings.answer_time_sec} с
                 </span>
               </div>
@@ -299,7 +300,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                   })
                 }
                 aria-label="Время на ответ"
-                className="h-2 w-full cursor-pointer accent-amber-400"
+                className="h-2 w-full cursor-pointer accent-[#F5B841]"
               />
             </div>
 
@@ -308,7 +309,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
               <div>
                 <div className="mb-1 flex items-center justify-between">
                   <span className="font-bold text-slate-300">Окно кнопки</span>
-                  <span className="font-mono font-black text-amber-300 tabular-nums">
+                  <span className="font-mono font-extrabold text-[#F5B841] tabular-nums">
                     {snapshot.settings.buzz_window_sec}с
                   </span>
                 </div>
@@ -325,14 +326,14 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                     })
                   }
                   aria-label="Окно кнопки Жмяк"
-                  className="h-2 w-full cursor-pointer accent-amber-400"
+                  className="h-2 w-full cursor-pointer accent-[#F5B841]"
                 />
               </div>
 
               <div>
                 <div className="mb-1 flex items-center justify-between">
                   <span className="font-bold text-slate-300">Показ ответа</span>
-                  <span className="font-mono font-black text-amber-300 tabular-nums">
+                  <span className="font-mono font-extrabold text-[#F5B841] tabular-nums">
                     {snapshot.settings.reveal_time_sec}с
                   </span>
                 </div>
@@ -349,25 +350,25 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                     })
                   }
                   aria-label="Время показа ответа"
-                  className="h-2 w-full cursor-pointer accent-amber-400"
+                  className="h-2 w-full cursor-pointer accent-[#F5B841]"
                 />
               </div>
             </div>
 
             {/* Turn Mode Switcher */}
             <div>
-              <div className="mb-1.5 text-[11px] font-bold text-slate-300 uppercase">
+              <div className="typo-label mb-1.5 text-slate-400">
                 Очерёдность выбора вопросов
               </div>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {[
                   {
                     mode: "by_turns" as const,
-                    label: "🔄 По очереди команд (честный круг)",
+                    label: "По очереди команд (честный круг)",
                   },
                   {
                     mode: "classic" as const,
-                    label: "🏆 Классика ТВ (выбирает угадавший)",
+                    label: "Классика ТВ (выбирает угадавший)",
                   },
                 ].map((opt) => {
                   const active =
@@ -384,8 +385,8 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                       }
                       className={`min-h-[36px] cursor-pointer rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold transition ${
                         active
-                          ? "border-amber-400 bg-amber-400 text-slate-950"
-                          : "border-blue-400/25 bg-[#0c1e4f] text-slate-200 hover:border-amber-400/50"
+                          ? "border-[#F5B841] bg-[#F5B841] text-[#05070E]"
+                          : "border-white/[0.08] bg-[#10172A] text-slate-200 hover:border-[#F5B841]/40"
                       }`}
                     >
                       {opt.label}
@@ -406,17 +407,17 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.12 }}
-            className="space-y-3 rounded-2xl border border-blue-400/30 bg-[#06102b]/95 p-3.5 text-xs shadow-2xl backdrop-blur-md"
+            className="space-y-3 rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 p-4 text-xs shadow-2xl backdrop-blur-md"
           >
             <form onSubmit={handleOverrideScore} className="space-y-1.5">
-              <div className="font-bold text-slate-300">
+              <div className="typo-label text-slate-400">
                 Изменить счёт команды
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex gap-2">
                 <select
                   value={effectiveScoreTeamId}
                   onChange={(e) => setScoreTeamId(e.target.value)}
-                  className="min-h-[36px] flex-1 rounded-lg border border-blue-400/25 bg-[#0c1e4f] px-2 text-white"
+                  className="min-h-[38px] flex-1 rounded-xl border border-white/[0.08] bg-[#10172A] px-2.5 text-white focus:border-[#F5B841] focus:outline-none"
                 >
                   {snapshot.teams.map((t) => (
                     <option key={t.team_id} value={t.team_id}>
@@ -428,11 +429,11 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                   type="number"
                   value={scoreValue}
                   onChange={(e) => setScoreValue(e.target.value)}
-                  className="min-h-[36px] w-20 rounded-lg border border-blue-400/25 bg-[#0c1e4f] px-2 font-mono text-white"
+                  className="min-h-[38px] w-20 rounded-xl border border-white/[0.08] bg-[#10172A] px-2.5 font-mono text-white tabular-nums focus:border-[#F5B841] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="min-h-[36px] rounded-lg bg-amber-400 px-3 font-bold text-slate-950"
+                  className="min-h-[38px] cursor-pointer rounded-xl bg-[#F5B841] px-3.5 font-extrabold text-[#05070E] transition hover:brightness-105"
                 >
                   OK
                 </button>
@@ -440,15 +441,15 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
             </form>
 
             <form onSubmit={handleMovePlayer} className="space-y-1.5">
-              <div className="flex items-center gap-1 font-bold text-slate-300">
+              <div className="typo-label flex items-center gap-1.5 text-slate-400">
                 <ArrowRightLeft className="h-3.5 w-3.5" />
                 Перенести игрока
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 <select
                   value={effectiveMovePlayerId}
                   onChange={(e) => setMovePlayerId(e.target.value)}
-                  className="min-h-[36px] flex-1 rounded-lg border border-blue-400/25 bg-[#0c1e4f] px-2 text-white"
+                  className="min-h-[38px] flex-1 rounded-xl border border-white/[0.08] bg-[#10172A] px-2.5 text-white focus:border-[#F5B841] focus:outline-none"
                 >
                   {snapshot.players.map((p) => (
                     <option key={p.player_id} value={p.player_id}>
@@ -459,7 +460,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                 <select
                   value={moveTeamId}
                   onChange={(e) => setMoveTeamId(e.target.value)}
-                  className="min-h-[36px] flex-1 rounded-lg border border-blue-400/25 bg-[#0c1e4f] px-2 text-white"
+                  className="min-h-[38px] flex-1 rounded-xl border border-white/[0.08] bg-[#10172A] px-2.5 text-white focus:border-[#F5B841] focus:outline-none"
                 >
                   <option value="">Наблюдатель</option>
                   {snapshot.teams.map((t) => (
@@ -470,7 +471,7 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                 </select>
                 <button
                   type="submit"
-                  className="min-h-[36px] rounded-lg bg-blue-500 px-3 font-bold text-white"
+                  className="min-h-[38px] cursor-pointer rounded-xl bg-[#3B82F6] px-3.5 font-bold text-white transition hover:brightness-110"
                 >
                   Перенести
                 </button>
@@ -480,22 +481,22 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
         )}
       </AnimatePresence>
 
-      {/* Main Compact Host Bar */}
+      {/* Main Monolithic Host Dock */}
       {isHost && (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-amber-400/30 bg-[#06102b]/95 p-1.5 shadow-2xl backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.1] bg-[#0B101E]/95 p-1.5 shadow-2xl backdrop-blur-md">
           <button
             type="button"
             onClick={() => onAction({ type: "toggle_pause" })}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0c1e4f] px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:bg-[#132c6e]"
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#10172A] px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-white/[0.14] hover:bg-[#162038]"
           >
             {snapshot.paused ? (
               <>
-                <Play className="h-3.5 w-3.5 text-emerald-400" />
+                <Play className="h-3.5 w-3.5 text-[#10B981]" />
                 Продолжить
               </>
             ) : (
               <>
-                <Pause className="h-3.5 w-3.5 text-amber-400" />
+                <Pause className="h-3.5 w-3.5 text-[#F5B841]" />
                 Пауза
               </>
             )}
@@ -504,9 +505,9 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
           <button
             type="button"
             onClick={() => onAction({ type: "host_skip_question" })}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0c1e4f] px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:bg-[#132c6e]"
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#10172A] px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-white/[0.14] hover:bg-[#162038]"
           >
-            <SkipForward className="h-3.5 w-3.5 text-sky-400" />
+            <SkipForward className="h-3.5 w-3.5 text-[#3B82F6]" />
             Пропустить
           </button>
 
@@ -516,14 +517,14 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
               setTimingsOpen((v) => !v);
               setManageOpen(false);
             }}
-            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
               timingsOpen
-                ? "bg-amber-400 text-slate-950"
-                : "bg-[#0c1e4f] text-amber-200 hover:bg-[#132c6e]"
+                ? "border-[#F5B841] bg-[#F5B841] text-[#05070E]"
+                : "border-white/[0.06] bg-[#10172A] text-slate-200 hover:border-[#F5B841]/40"
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
-            ⏱ Тайминги
+            Тайминги
           </button>
 
           <button
@@ -532,10 +533,10 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
               setManageOpen((v) => !v);
               setTimingsOpen(false);
             }}
-            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
               manageOpen
-                ? "bg-blue-500 text-white"
-                : "bg-[#0c1e4f] text-slate-100 hover:bg-[#132c6e]"
+                ? "border-[#3B82F6] bg-[#3B82F6] text-white"
+                : "border-white/[0.06] bg-[#10172A] text-slate-200 hover:border-[#3B82F6]/40"
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
