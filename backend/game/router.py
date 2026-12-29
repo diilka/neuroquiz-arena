@@ -288,11 +288,13 @@ async def room_websocket(
     """WebSocket endpoint for real-time multiplayer room communication."""
     room = room_manager.get_room(room_code)
     if not room:
+        await websocket.accept()
         await websocket.close(code=4004, reason="Room not found")
         return
 
     player = room.get_player_by_token(token)
     if not player:
+        await websocket.accept()
         await websocket.close(code=4001, reason="Invalid session token")
         return
 
