@@ -228,7 +228,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#070b19] text-slate-100">
+    <div className="min-h-[100dvh] bg-[#06102b] text-slate-100">
       <Toaster richColors position="top-center" theme="dark" />
 
       {isLobbyPhase ? (
@@ -246,20 +246,20 @@ export function App() {
         </div>
       ) : (
         <div className="flex min-h-[100dvh] flex-col">
-          {/* Top Studio Header */}
-          <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090f22]/90 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
-            <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:px-5">
+          {/* Compact Top Studio Header */}
+          <header className="sticky top-0 z-30 border-b border-amber-400/20 bg-[#06102b]/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
               {/* Left: Title & Round */}
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-300 shadow-inner">
-                  <Tv className="h-4.5 w-4.5" />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-amber-400/15 text-amber-300">
+                  <Tv className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h1 className="truncate text-sm font-black tracking-tight text-white sm:text-base">
                       {snapshot.pack_title || "Своя Игра: НейроПак"}
                     </h1>
-                    <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-black tracking-wider text-amber-300 uppercase">
+                    <span className="shrink-0 rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-black tracking-wider text-amber-300 uppercase">
                       {getPhaseTitle(snapshot.phase, snapshot.round_number)}
                     </span>
                   </div>
@@ -267,7 +267,7 @@ export function App() {
               </div>
 
               {/* Right: Room Badge + QR + Status + Pause + Audio + Leave */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 {snapshot.paused && (
                   <span className="inline-flex animate-pulse items-center gap-1 rounded-xl border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 text-xs font-black tracking-wider text-amber-200 uppercase">
                     <Pause className="h-3.5 w-3.5" />
@@ -276,27 +276,27 @@ export function App() {
                 )}
 
                 {/* Room Code Copy + QR Button */}
-                <div className="flex items-center overflow-hidden rounded-xl border border-slate-700/80 bg-slate-900/90">
+                <div className="flex items-center overflow-hidden rounded-xl border border-blue-400/25 bg-[#0c1e4f]/90">
                   <button
                     type="button"
                     onClick={handleCopyInvite}
                     title="Скопировать инвайт-ссылку"
-                    className="flex h-9 items-center gap-1.5 px-2.5 font-mono text-xs font-black tracking-widest text-amber-300 transition hover:bg-slate-800"
+                    className="flex h-8 items-center gap-1.5 px-2.5 font-mono text-xs font-black tracking-widest text-amber-300 transition hover:bg-blue-900/50"
                   >
                     <span>{snapshot.room_code}</span>
                     {copiedInvite ? (
                       <Check className="h-3.5 w-3.5 text-emerald-400" />
                     ) : (
-                      <Copy className="h-3.5 w-3.5 text-slate-400" />
+                      <Copy className="h-3.5 w-3.5 text-slate-300" />
                     )}
                   </button>
-                  <div className="h-5 w-px bg-slate-700/80" />
+                  <div className="h-4 w-px bg-blue-400/25" />
                   <button
                     type="button"
                     onClick={() => qrDialogRef.current?.showModal()}
                     title="QR-код для входа в комнату"
                     aria-label="Открыть QR-код комнаты"
-                    className="flex h-9 items-center justify-center px-2.5 text-slate-300 transition hover:bg-slate-800 hover:text-amber-300"
+                    className="flex h-8 items-center justify-center px-2.5 text-slate-200 transition hover:bg-blue-900/50 hover:text-amber-300"
                   >
                     <QrCode className="h-4 w-4" />
                   </button>
@@ -304,7 +304,7 @@ export function App() {
 
                 {/* WebSocket Status */}
                 <div
-                  className={`flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold ${
+                  className={`flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold ${
                     wsConnected
                       ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
                       : "border-rose-500/40 bg-rose-500/15 text-rose-300"
@@ -327,6 +327,7 @@ export function App() {
 
                 {/* Audio Controls */}
                 <AudioControls
+                  compact
                   muted={muted}
                   volume={volume}
                   onToggleMute={() => setMuted(!muted)}
@@ -339,27 +340,25 @@ export function App() {
                   onClick={leaveRoom}
                   title="Выйти из комнаты"
                   aria-label="Выйти из комнаты"
-                  className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/90 px-2.5 text-xs font-bold text-slate-300 transition hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-200"
+                  className="flex h-8 items-center gap-1.5 rounded-xl border border-blue-400/25 bg-[#0c1e4f]/90 px-2.5 text-xs font-bold text-slate-200 transition hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-200"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-3.5 w-3.5" />
                   <span className="hidden md:inline">Выйти</span>
                 </button>
               </div>
             </div>
           </header>
 
-          {/* Main 2-column Studio Grid */}
-          <main className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 gap-4 px-3 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_370px]">
-            <div className="min-w-0">{renderMainStage()}</div>
+          {/* Full-Width Widescreen TV Stage */}
+          <main className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
+            <TeamSidebarAndChat
+              snapshot={snapshot}
+              draftAnswer={draftAnswer}
+              onPickSuggestion={setDraftAnswer}
+              onAction={sendAction}
+            />
 
-            <aside className="min-w-0 lg:sticky lg:top-[72px] lg:h-[calc(100dvh-96px)]">
-              <TeamSidebarAndChat
-                snapshot={snapshot}
-                draftAnswer={draftAnswer}
-                onPickSuggestion={setDraftAnswer}
-                onAction={sendAction}
-              />
-            </aside>
+            <div className="min-w-0 flex-1">{renderMainStage()}</div>
           </main>
 
           {/* Floating Host Control Bar */}
@@ -375,7 +374,7 @@ export function App() {
                 qrDialogRef.current.close();
               }
             }}
-            className="m-auto w-full max-w-sm rounded-3xl border border-slate-700 bg-[#0f172a] p-6 text-slate-100 shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm"
+            className="m-auto w-full max-w-sm rounded-3xl border border-amber-400/30 bg-[#0c1e4f] p-6 text-slate-100 shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm"
           >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-black text-white">
@@ -385,7 +384,7 @@ export function App() {
                 type="button"
                 onClick={() => qrDialogRef.current?.close()}
                 aria-label="Закрыть"
-                className="rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                className="rounded-xl p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -399,7 +398,7 @@ export function App() {
                 />
               </div>
               <div className="text-center">
-                <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
+                <p className="text-xs font-semibold tracking-wider text-slate-300 uppercase">
                   Код комнаты
                 </p>
                 <p className="font-mono text-2xl font-black tracking-[0.2em] text-amber-300">
