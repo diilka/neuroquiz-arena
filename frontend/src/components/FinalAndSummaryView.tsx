@@ -57,51 +57,51 @@ export function FinalAndSummaryView({
 
   if (snapshot.phase === "FINAL_ELIMINATION" && finalState) {
     const elimTeam = snapshot.teams.find(
-      (t) => t.team_id === finalState.eliminating_team_id
+      (t) => t.team_id === finalState.eliminating_team_id,
     );
     const isMyTurn = myTeam?.team_id === finalState.eliminating_team_id;
 
     return (
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="space-y-5 rounded-3xl border border-amber-400/40 bg-gradient-to-b from-[#131c31] to-[#0a1020] p-5 shadow-2xl sm:p-7"
+        transition={{ duration: 0.12, ease: "easeOut" }}
+        className="tv-gpu space-y-6 rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-[#14327d] via-[#0b1d4d] to-[#04091a] p-5 shadow-2xl sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-black text-amber-300 sm:text-2xl">
+            <h2 className="text-2xl font-black text-amber-300 sm:text-3xl">
               ФИНАЛ: ВЫЧЁРКИВАНИЕ ТЕМ
             </h2>
-            <p className="text-sm text-slate-300">
+            <p className="mt-1 text-base text-blue-100 sm:text-lg">
               {isMyTurn ? (
-                <span className="font-bold text-emerald-300">
+                <span className="font-black text-emerald-300">
                   Ваш ход — выберите нелюбимую тему, чтобы убрать её!
                 </span>
               ) : (
                 <>
                   Выбирает команда{" "}
-                  <span className="font-bold text-white">
+                  <span className="font-black text-white">
                     {elimTeam?.name ?? "..."}
                   </span>
                 </>
               )}
             </p>
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-1.5 font-mono text-sm font-bold text-slate-200">
-            <Clock className="h-4 w-4 text-amber-400" />
+          <div className="inline-flex items-center gap-2 rounded-xl border-2 border-sky-400/50 bg-[#04091a] px-4 py-2 font-mono text-lg font-black text-sky-300">
+            <Clock className="h-5 w-5 text-amber-300" />
             {Math.max(0, Math.ceil(remainingSec))}с
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           {finalState.themes.map((theme) => {
             const clickable = isMyTurn && !theme.eliminated;
             return (
-              <motion.button
+              <button
                 key={theme.id}
                 type="button"
                 disabled={!clickable}
-                whileTap={clickable ? { scale: 0.98 } : undefined}
                 onClick={() =>
                   clickable &&
                   onAction({
@@ -109,19 +109,21 @@ export function FinalAndSummaryView({
                     theme_id: theme.id,
                   })
                 }
-                className={`relative flex min-h-[68px] items-center justify-between rounded-2xl border px-4 py-3.5 text-left transition ${
+                className={`relative flex min-h-[80px] items-center justify-between rounded-2xl border-2 px-5 py-4 text-left transition-transform duration-75 ${
                   theme.eliminated
-                    ? "border-slate-800 bg-slate-900/40 text-slate-500 line-through opacity-50"
+                    ? "border-blue-950/50 bg-[#04091a]/60 text-blue-300/35 line-through"
                     : clickable
-                      ? "border-amber-400/50 bg-slate-900/85 text-white hover:border-rose-400 hover:bg-rose-500/15"
-                      : "border-slate-700/70 bg-slate-900/80 text-slate-200"
+                      ? "border-amber-400/70 bg-gradient-to-r from-[#0f296b] to-[#081740] text-white hover:border-rose-400 hover:bg-rose-500/20 active:scale-[0.985]"
+                      : "border-sky-400/35 bg-[#081538] text-blue-100"
                 }`}
               >
-                <span className="text-base font-bold">{theme.title}</span>
+                <span className="text-lg font-black sm:text-2xl">
+                  {theme.title}
+                </span>
                 {theme.eliminated && (
-                  <XCircle className="h-5 w-5 shrink-0 text-slate-600" />
+                  <XCircle className="h-6 w-6 shrink-0 text-blue-400/40" />
                 )}
-              </motion.button>
+              </button>
             );
           })}
         </div>
@@ -136,39 +138,40 @@ export function FinalAndSummaryView({
 
     return (
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="space-y-5 rounded-3xl border border-amber-400/40 bg-gradient-to-b from-[#131c31] to-[#0a1020] p-5 shadow-2xl sm:p-7"
+        transition={{ duration: 0.12, ease: "easeOut" }}
+        className="tv-gpu space-y-6 rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-[#14327d] via-[#0b1d4d] to-[#04091a] p-5 shadow-2xl sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+            <span className="text-xs font-black uppercase tracking-[0.2em] text-sky-300 sm:text-sm">
               Финальная тема
             </span>
-            <h2 className="text-xl font-black text-white sm:text-2xl">
+            <h2 className="mt-1 text-2xl font-black text-amber-300 sm:text-4xl">
               {finalState.active_theme_title ?? "Финал"}
             </h2>
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-1.5 font-mono text-sm font-bold text-slate-200">
-            <Clock className="h-4 w-4 text-amber-400" />
+          <div className="inline-flex items-center gap-2 rounded-xl border-2 border-sky-400/50 bg-[#04091a] px-4 py-2 font-mono text-lg font-black text-sky-300">
+            <Clock className="h-5 w-5 text-amber-300" />
             {Math.max(0, Math.ceil(remainingSec))}с
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           {snapshot.teams.map((t) => (
             <span
               key={t.team_id}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+              className={`inline-flex items-center gap-2 rounded-xl border-2 px-3.5 py-2 text-sm font-black ${
                 t.final_wager_submitted
-                  ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-                  : "border-slate-700 bg-slate-900/70 text-slate-300"
+                  ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
+                  : "border-sky-400/35 bg-[#081538] text-blue-100"
               }`}
             >
               {t.final_wager_submitted ? (
-                <Lock className="h-3.5 w-3.5 text-emerald-400" />
+                <Lock className="h-4 w-4 text-emerald-300" />
               ) : (
-                <Clock className="h-3.5 w-3.5 text-slate-400" />
+                <Clock className="h-4 w-4 text-sky-300" />
               )}
               {t.name}
             </span>
@@ -177,17 +180,17 @@ export function FinalAndSummaryView({
 
         {canWager && myTeam ? (
           myTeam.final_wager_submitted ? (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-5 text-base font-bold text-emerald-200">
-              <Lock className="h-5 w-5" />
+            <div className="flex items-center justify-center gap-2.5 rounded-2xl border-2 border-emerald-400/50 bg-emerald-500/15 p-6 text-lg font-black text-emerald-200 sm:text-xl">
+              <Lock className="h-6 w-6" />
               Ставка принята 🔒 Ожидаем остальные команды...
             </div>
           ) : (
-            <div className="space-y-4 rounded-2xl border border-slate-700/70 bg-slate-900/80 p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-slate-300">
+            <div className="space-y-5 rounded-2xl border-2 border-sky-400/40 bg-[#081538] p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-base font-bold text-blue-100 sm:text-lg">
                   Ваша тайная ставка (1 .. {maxScore}):
                 </span>
-                <span className="font-mono text-2xl font-black text-amber-300">
+                <span className="font-mono text-3xl font-black text-amber-300 sm:text-4xl">
                   {clampedWager}
                 </span>
               </div>
@@ -198,30 +201,30 @@ export function FinalAndSummaryView({
                 max={maxScore}
                 value={clampedWager}
                 onChange={(e) => setWager(Number(e.target.value))}
-                className="h-2.5 w-full cursor-pointer accent-amber-400"
+                className="h-3 w-full cursor-pointer accent-amber-400"
               />
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => setWager(1)}
-                  className="min-h-[40px] rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700"
+                  className="min-h-[44px] rounded-xl border border-sky-400/40 bg-[#14327d] px-4 py-2 text-sm font-black text-white transition-transform duration-75 hover:bg-[#1c44a6] active:scale-[0.985]"
                 >
                   Минимум (1)
                 </button>
                 <button
                   type="button"
                   onClick={() => setWager(Math.max(1, Math.floor(maxScore / 2)))}
-                  className="min-h-[40px] rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700"
+                  className="min-h-[44px] rounded-xl border border-sky-400/40 bg-[#14327d] px-4 py-2 text-sm font-black text-white transition-transform duration-75 hover:bg-[#1c44a6] active:scale-[0.985]"
                 >
                   50% ({Math.max(1, Math.floor(maxScore / 2))})
                 </button>
                 <button
                   type="button"
                   onClick={() => setWager(maxScore)}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-rose-500/20 px-3.5 py-2 text-xs font-black text-rose-300 hover:bg-rose-500/30"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-400/60 bg-rose-500/25 px-4 py-2 text-sm font-black text-rose-200 transition-transform duration-75 hover:bg-rose-500/35 active:scale-[0.985]"
                 >
-                  <Flame className="h-3.5 w-3.5" />
+                  <Flame className="h-4 w-4" />
                   🔥 Ва-банк ({maxScore})
                 </button>
               </div>
@@ -231,14 +234,14 @@ export function FinalAndSummaryView({
                 onClick={() =>
                   onAction({ type: "final_submit_wager", wager: clampedWager })
                 }
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-base font-black text-slate-950 transition hover:bg-amber-300"
+                className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-6 py-3 text-lg font-black text-[#04091a] shadow-[0_0_24px_rgba(251,191,36,0.35)] transition-transform duration-75 hover:brightness-105 active:scale-[0.985]"
               >
                 Сделать ставку ({clampedWager})
               </button>
             </div>
           )
         ) : (
-          <div className="rounded-2xl border border-slate-700/60 bg-slate-900/70 p-4 text-center text-sm text-slate-400">
+          <div className="rounded-2xl border border-sky-400/35 bg-[#061130] p-5 text-center text-base font-bold text-blue-200">
             {myTeam
               ? "У вашей команды ≤ 0 очков — вы наблюдаете за финалом"
               : "Команды делают тайные ставки..."}
@@ -259,44 +262,45 @@ export function FinalAndSummaryView({
 
     return (
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="space-y-5 rounded-3xl border border-amber-400/40 bg-gradient-to-b from-[#131c31] to-[#0a1020] p-5 shadow-2xl sm:p-7"
+        transition={{ duration: 0.12, ease: "easeOut" }}
+        className="tv-gpu space-y-6 rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-[#14327d] via-[#0b1d4d] to-[#04091a] p-5 shadow-2xl sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+            <span className="text-sm font-black uppercase tracking-[0.18em] text-amber-300 sm:text-base">
               Финальный вопрос • {finalState.active_theme_title}
             </span>
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-1.5 font-mono text-sm font-bold text-slate-200">
-            <Clock className="h-4 w-4 text-amber-400" />
+          <div className="inline-flex items-center gap-2 rounded-xl border-2 border-sky-400/50 bg-[#04091a] px-4 py-2 font-mono text-lg font-black text-sky-300">
+            <Clock className="h-5 w-5 text-amber-300" />
             {Math.max(0, Math.ceil(remainingSec))}с
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-700/50 bg-[#080d1c] p-6 text-center">
-          <p className="text-xl font-semibold leading-relaxed text-white sm:text-2xl">
+        <div className="flex min-h-[200px] items-center justify-center rounded-2xl border-2 border-amber-400/50 bg-gradient-to-b from-[#0e2561] to-[#04091a] px-6 py-8 text-center shadow-[0_0_30px_rgba(251,191,36,0.15)] sm:min-h-[260px]">
+          <p className="text-2xl font-bold leading-[1.34] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] sm:text-4xl">
             {finalState.question_text ?? "…"}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           {snapshot.teams
             .filter((t) => t.score > 0)
             .map((t) => (
               <span
                 key={t.team_id}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                className={`inline-flex items-center gap-2 rounded-xl border-2 px-3.5 py-2 text-sm font-black ${
                   t.final_answer_submitted
-                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-                    : "border-slate-700 bg-slate-900/70 text-slate-300"
+                    ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
+                    : "border-sky-400/35 bg-[#081538] text-blue-100"
                 }`}
               >
                 {t.final_answer_submitted ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-300" />
                 ) : (
-                  <Clock className="h-3.5 w-3.5 text-slate-400" />
+                  <Clock className="h-4 w-4 text-sky-300" />
                 )}
                 {t.name}
               </span>
@@ -305,14 +309,14 @@ export function FinalAndSummaryView({
 
         {canAnswer && myTeam ? (
           myTeam.final_answer_submitted ? (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-5 text-base font-bold text-emerald-200">
-              <Lock className="h-5 w-5" />
+            <div className="flex items-center justify-center gap-2.5 rounded-2xl border-2 border-emerald-400/50 bg-emerald-500/15 p-6 text-lg font-black text-emerald-200 sm:text-xl">
+              <Lock className="h-6 w-6" />
               Финальный ответ принят 🔒
             </div>
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="flex flex-col gap-2.5 sm:flex-row"
+              className="flex flex-col gap-3 sm:flex-row"
             >
               <input
                 type="text"
@@ -320,14 +324,14 @@ export function FinalAndSummaryView({
                 value={finalAnswer}
                 onChange={(e) => setFinalAnswer(e.target.value)}
                 placeholder="Финальный ответ команды..."
-                className="min-h-[48px] flex-1 rounded-xl border border-amber-400/50 bg-[#070b19] px-4 py-3 text-base text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                className="min-h-[60px] flex-1 rounded-xl border-2 border-amber-400/70 bg-[#04091a] px-5 py-3 text-xl font-bold text-white placeholder:text-blue-300/45 focus:border-amber-300 focus:outline-none sm:text-2xl"
               />
               <button
                 type="submit"
                 disabled={!finalAnswer.trim()}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-3 text-base font-black text-slate-950 transition hover:bg-amber-300 disabled:opacity-40"
+                className="inline-flex min-h-[60px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-7 py-3 text-lg font-black text-[#04091a] transition-transform duration-75 hover:brightness-105 active:scale-[0.985] disabled:opacity-40 sm:text-xl"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-5 w-5" />
                 Ответить
               </button>
             </form>
@@ -340,24 +344,25 @@ export function FinalAndSummaryView({
   if (snapshot.phase === "FINAL_REVEAL" && finalState) {
     const visibleReveals = finalState.reveals.slice(
       0,
-      Math.max(1, finalState.revealed_count)
+      Math.max(1, finalState.revealed_count),
     );
 
     return (
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="space-y-5 rounded-3xl border border-amber-400/40 bg-gradient-to-b from-[#131c31] to-[#0a1020] p-5 shadow-2xl sm:p-7"
+        transition={{ duration: 0.12, ease: "easeOut" }}
+        className="tv-gpu space-y-6 rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-[#14327d] via-[#0b1d4d] to-[#04091a] p-5 shadow-2xl sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-black text-amber-300 sm:text-2xl">
+          <h2 className="text-2xl font-black text-amber-300 sm:text-3xl">
             ВСКРЫТИЕ ФИНАЛА
           </h2>
           {isHost && (
             <button
               type="button"
               onClick={() => onAction({ type: "next_phase" })}
-              className="min-h-[44px] rounded-xl bg-blue-500 px-5 py-2 text-sm font-bold text-white hover:bg-blue-400"
+              className="min-h-[48px] rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-6 py-2.5 text-base font-black text-[#04091a] transition-transform duration-75 hover:brightness-105 active:scale-[0.985]"
             >
               Дальше →
             </button>
@@ -365,46 +370,48 @@ export function FinalAndSummaryView({
         </div>
 
         {finalState.correct_answer && (
-          <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4">
-            <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-              Правильный ответ
+          <div className="rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#162d6e] to-[#06102e] p-5 sm:p-7">
+            <div className="text-sm font-black uppercase tracking-[0.2em] text-amber-300">
+              ПРАВИЛЬНЫЙ ОТВЕТ
             </div>
-            <p className="mt-1 text-lg font-black text-white">
+            <p className="mt-2 text-3xl font-black text-amber-300 sm:text-5xl">
               {finalState.correct_answer}
             </p>
             {finalState.comment && (
-              <p className="mt-1 text-sm text-slate-300">{finalState.comment}</p>
+              <p className="mt-2 text-base leading-relaxed text-blue-100 sm:text-xl">
+                {finalState.comment}
+              </p>
             )}
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {visibleReveals.map((item) => (
-            <motion.div
+            <div
               key={item.team_id}
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className={`space-y-2 rounded-2xl border p-4 ${
+              className={`space-y-3 rounded-2xl border-2 p-5 ${
                 item.is_correct
-                  ? "border-emerald-400/50 bg-emerald-500/15"
-                  : "border-rose-400/50 bg-rose-500/15"
+                  ? "border-emerald-400/70 bg-emerald-500/20"
+                  : "border-rose-400/70 bg-rose-500/20"
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-base font-black text-white">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-lg font-black text-white sm:text-xl">
                   {item.team_name}
                 </span>
-                <span className="font-mono text-sm font-bold text-amber-300">
+                <span className="font-mono text-base font-black text-amber-300 sm:text-lg">
                   Ставка: {item.wager}
                 </span>
               </div>
-              <p className="text-sm font-semibold text-slate-100">
-                Ответ: «{item.answer || "—"}»
+              <p className="text-2xl font-black text-white sm:text-4xl">
+                «{item.answer || "—"}»
               </p>
               {item.reason && (
-                <p className="text-xs text-slate-300">{item.reason}</p>
+                <p className="text-sm font-medium text-blue-100 sm:text-base">
+                  {item.reason}
+                </p>
               )}
-              <div className="flex items-center justify-between border-t border-white/10 pt-2 text-sm font-black">
+              <div className="flex items-center justify-between border-t border-white/15 pt-3 text-base font-black sm:text-lg">
                 <span
                   className={
                     item.is_correct ? "text-emerald-300" : "text-rose-300"
@@ -416,7 +423,7 @@ export function FinalAndSummaryView({
                   Итог: {item.new_score}
                 </span>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
       </motion.section>
@@ -427,7 +434,7 @@ export function FinalAndSummaryView({
     const sortedTeams = [...snapshot.teams].sort((a, b) => b.score - a.score);
     const maxFast = Math.max(
       0,
-      ...snapshot.players.map((p) => p.fast_buzzes)
+      ...snapshot.players.map((p) => p.fast_buzzes),
     );
     const lightningPlayers =
       maxFast > 0
@@ -435,7 +442,7 @@ export function FinalAndSummaryView({
         : [];
     const maxCorrect = Math.max(
       0,
-      ...snapshot.players.map((p) => p.correct_answers)
+      ...snapshot.players.map((p) => p.correct_answers),
     );
     const masterPlayers =
       maxCorrect > 0
@@ -443,38 +450,41 @@ export function FinalAndSummaryView({
         : [];
 
     const medalStyles = [
-      "border-amber-400 bg-gradient-to-b from-amber-500/25 to-amber-900/15 text-amber-300",
-      "border-slate-300/60 bg-gradient-to-b from-slate-400/20 to-slate-800/30 text-slate-200",
-      "border-orange-500/50 bg-gradient-to-b from-orange-500/20 to-orange-950/20 text-orange-300",
+      "border-amber-400 bg-gradient-to-b from-amber-500/30 to-[#081538] text-amber-300 shadow-[0_0_28px_rgba(251,191,36,0.25)]",
+      "border-sky-300/70 bg-gradient-to-b from-sky-400/20 to-[#081538] text-sky-200",
+      "border-orange-400/60 bg-gradient-to-b from-orange-500/20 to-[#081538] text-orange-300",
     ];
 
     return (
       <motion.section
-        initial={{ opacity: 0, scale: 0.96 }}
+        initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="space-y-6 rounded-3xl border border-amber-400/50 bg-gradient-to-b from-[#151e38] to-[#0a1020] p-5 shadow-[0_0_60px_rgba(245,197,66,0.18)] sm:p-8"
+        transition={{ duration: 0.12, ease: "easeOut" }}
+        className="tv-gpu space-y-6 rounded-3xl border-2 border-amber-400/65 bg-gradient-to-b from-[#14327d] via-[#0b1d4d] to-[#04091a] p-5 shadow-[0_0_50px_rgba(251,191,36,0.22)] sm:p-8"
       >
         <div className="text-center">
-          <Trophy className="mx-auto h-12 w-12 text-amber-400" />
-          <h2 className="mt-2 text-2xl font-black tracking-wide text-white sm:text-3xl">
+          <Trophy className="mx-auto h-14 w-14 text-amber-300" />
+          <h2 className="mt-2 text-3xl font-black tracking-wide text-white sm:text-4xl">
             ИТОГИ ИГРЫ
           </h2>
           {snapshot.pack_title && (
-            <p className="mt-1 text-sm text-slate-400">{snapshot.pack_title}</p>
+            <p className="mt-1 text-base font-bold text-sky-300">
+              {snapshot.pack_title}
+            </p>
           )}
         </div>
 
         {/* Podium */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {sortedTeams.map((team, idx) => (
             <div
               key={team.team_id}
-              className={`flex flex-col items-center justify-between gap-2 rounded-2xl border p-4 text-center ${
+              className={`flex flex-col items-center justify-between gap-2.5 rounded-2xl border-2 p-5 text-center ${
                 medalStyles[idx] ??
-                "border-slate-700 bg-slate-900/70 text-slate-300"
+                "border-sky-400/35 bg-[#081538] text-blue-100"
               }`}
             >
-              <span className="text-xs font-black uppercase tracking-widest">
+              <span className="text-sm font-black uppercase tracking-widest">
                 {idx === 0
                   ? "🥇 1 место"
                   : idx === 1
@@ -483,26 +493,30 @@ export function FinalAndSummaryView({
                       ? "🥉 3 место"
                       : `${idx + 1} место`}
               </span>
-              <span className="text-lg font-black text-white">{team.name}</span>
-              <span className="font-mono text-3xl font-black">{team.score}</span>
+              <span className="text-xl font-black text-white sm:text-2xl">
+                {team.name}
+              </span>
+              <span className="font-mono text-3xl font-black sm:text-4xl">
+                {team.score}
+              </span>
             </div>
           ))}
         </div>
 
         {/* Player Awards */}
         {(lightningPlayers.length > 0 || masterPlayers.length > 0) && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {lightningPlayers.length > 0 && (
-              <div className="flex items-center gap-3 rounded-2xl border border-sky-400/40 bg-sky-500/10 p-4">
-                <Zap className="h-8 w-8 shrink-0 text-sky-300" />
+              <div className="flex items-center gap-3.5 rounded-2xl border-2 border-sky-400/50 bg-[#081538] p-5">
+                <Zap className="h-9 w-9 shrink-0 text-sky-300" />
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-sky-300">
+                  <div className="text-xs font-black uppercase tracking-wider text-sky-300">
                     ⚡ Молния кнопки
                   </div>
-                  <div className="text-base font-bold text-white">
+                  <div className="text-lg font-black text-white">
                     {lightningPlayers.map((p) => p.name).join(", ")}
                   </div>
-                  <div className="text-xs text-slate-300">
+                  <div className="text-sm font-semibold text-blue-200">
                     Быстрых нажатий: {maxFast}
                   </div>
                 </div>
@@ -510,16 +524,16 @@ export function FinalAndSummaryView({
             )}
 
             {masterPlayers.length > 0 && (
-              <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 p-4">
-                <Brain className="h-8 w-8 shrink-0 text-emerald-300" />
+              <div className="flex items-center gap-3.5 rounded-2xl border-2 border-emerald-400/50 bg-[#081538] p-5">
+                <Brain className="h-9 w-9 shrink-0 text-emerald-300" />
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                  <div className="text-xs font-black uppercase tracking-wider text-emerald-300">
                     🧠 Магистр ответов
                   </div>
-                  <div className="text-base font-bold text-white">
+                  <div className="text-lg font-black text-white">
                     {masterPlayers.map((p) => p.name).join(", ")}
                   </div>
-                  <div className="text-xs text-slate-300">
+                  <div className="text-sm font-semibold text-blue-200">
                     Верных ответов: {maxCorrect}
                   </div>
                 </div>
@@ -534,9 +548,9 @@ export function FinalAndSummaryView({
             <button
               type="button"
               onClick={onExportPack}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-700"
+              className="inline-flex min-h-[50px] items-center gap-2 rounded-xl border-2 border-sky-400/45 bg-[#081538] px-5 py-2.5 text-base font-black text-white transition-transform duration-75 hover:bg-[#14327d] active:scale-[0.985]"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-5 w-5" />
               Скачать сыгранный пак (JSON)
             </button>
           )}
@@ -544,13 +558,13 @@ export function FinalAndSummaryView({
             <button
               type="button"
               onClick={() => onAction({ type: "next_phase" })}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-amber-400 px-6 py-2.5 text-sm font-black text-slate-950 transition hover:bg-amber-300"
+              className="inline-flex min-h-[50px] items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-6 py-2.5 text-base font-black text-[#04091a] shadow-[0_0_24px_rgba(251,191,36,0.35)] transition-transform duration-75 hover:brightness-105 active:scale-[0.985]"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-5 w-5" />
               Реванш / В лобби
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-200">
               <Award className="h-4 w-4" />
               Хост может начать новую игру
             </span>

@@ -1,12 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --studio-bg: #070b19;
-  --studio-surface: #0f172a;
-  --studio-card: #131c31;
-  --studio-border: rgba(148, 163, 184, 0.16);
-  --studio-gold: #f5c542;
-  --studio-blue: #3b82f6;
+  --studio-bg: #040817;
+  --studio-sapphire: #0b1d4d;
+  --studio-cobalt: #14327d;
+  --studio-border: rgba(56, 189, 248, 0.24);
+  --studio-gold: #fbbf24;
+  --studio-gold-bright: #fde047;
+  --studio-cyan: #38bdf8;
   --target-size: 24px;
   color-scheme: dark;
 }
@@ -21,7 +22,11 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background-color: #070b19;
+  background-color: #040817;
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(20, 50, 125, 0.72) 0%, rgba(10, 25, 66, 0.45) 45%, transparent 80%),
+    radial-gradient(circle at 50% 35%, #0a1942 0%, #040817 100%);
+  background-attachment: fixed;
   color: #f8fafc;
   font-family:
     Inter,
@@ -33,11 +38,39 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 #root {
   min-height: 100dvh;
-  background-color: #070b19;
+  background: transparent;
+}
+
+/* Crisp TV Studio Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #04091a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1a3a8a;
+  border-radius: 9999px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2550b8;
+  border-color: rgba(253, 224, 71, 0.7);
+}
+
+/* Hardware-accelerated crisp studio transitions */
+.tv-gpu {
+  transform: translateZ(0);
+  will-change: transform, opacity;
 }
 
 h1,

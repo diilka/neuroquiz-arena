@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -37,37 +37,37 @@ const SPECIAL_BADGE_MAP: Record<
   no_risk: {
     label: "🛡️ БЕЗ РИСКА",
     className:
-      "bg-emerald-500/15 text-emerald-300 border-emerald-400/40 shadow-[0_0_16px_rgba(16,185,129,0.2)]",
+      "bg-emerald-500/20 text-emerald-200 border-emerald-400/60 shadow-[0_0_16px_rgba(16,185,129,0.25)]",
   },
   for_all: {
     label: "🎯 ВОПРОС ДЛЯ ВСЕХ",
     className:
-      "bg-sky-500/15 text-sky-300 border-sky-400/40 shadow-[0_0_16px_rgba(56,189,248,0.2)]",
+      "bg-sky-500/20 text-sky-200 border-sky-400/60 shadow-[0_0_16px_rgba(56,189,248,0.25)]",
   },
   cat_in_bag: {
     label: "🐱 КОТ В МЕШКЕ",
     className:
-      "bg-amber-500/15 text-amber-300 border-amber-400/40 shadow-[0_0_16px_rgba(245,158,11,0.2)]",
+      "bg-amber-500/20 text-amber-200 border-amber-400/60 shadow-[0_0_16px_rgba(251,191,36,0.25)]",
   },
   auction: {
     label: "🔨 АУКЦИОН",
     className:
-      "bg-rose-500/15 text-rose-300 border-rose-400/40 shadow-[0_0_16px_rgba(244,63,94,0.2)]",
+      "bg-rose-500/20 text-rose-200 border-rose-400/60 shadow-[0_0_16px_rgba(244,63,94,0.25)]",
   },
   stake_self: {
     label: "⚡ ДЛЯ СЕБЯ",
     className:
-      "bg-violet-500/15 text-violet-300 border-violet-400/40 shadow-[0_0_16px_rgba(139,92,246,0.2)]",
+      "bg-violet-500/20 text-violet-200 border-violet-400/60 shadow-[0_0_16px_rgba(139,92,246,0.25)]",
   },
   secret_public: {
     label: "🎁 СЕКРЕТ-ПОДАРОК",
     className:
-      "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/40 shadow-[0_0_16px_rgba(217,70,239,0.2)]",
+      "bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/60 shadow-[0_0_16px_rgba(217,70,239,0.25)]",
   },
   secret_bonus: {
     label: "🎁 СЕКРЕТ-ПОДАРОК",
     className:
-      "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/40 shadow-[0_0_16px_rgba(217,70,239,0.2)]",
+      "bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/60 shadow-[0_0_16px_rgba(217,70,239,0.25)]",
   },
 };
 
@@ -77,7 +77,10 @@ function isEmojiHeavy(text: string): boolean {
   const emojiMatches = trimmed.match(/\p{Extended_Pictographic}/gu) ?? [];
   if (emojiMatches.length === 0) return false;
   const nonEmoji = trimmed
-    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D\s+\-=→←↔❓❔❗.,:;!?/\\()[\]]/gu, "")
+    .replace(
+      /[\p{Extended_Pictographic}\uFE0F\u200D\s+\-=→←↔❓❔❗.,:;!?/\\()[\]]/gu,
+      "",
+    )
     .trim();
   return emojiMatches.length >= 2 && nonEmoji.length <= 12;
 }
@@ -91,7 +94,9 @@ export function QuestionArena({
   mediaSlot,
 }: QuestionArenaProps) {
   const q = snapshot.active_question;
-  const me = snapshot.players.find((p) => p.player_id === snapshot.you_player_id);
+  const me = snapshot.players.find(
+    (p) => p.player_id === snapshot.you_player_id,
+  );
   const myTeam = me?.team_id
     ? snapshot.teams.find((t) => t.team_id === me.team_id)
     : undefined;
@@ -110,11 +115,15 @@ export function QuestionArena({
     setPhaseDur({ key: phaseKey, max: remainingSec });
   }
 
-  const maxDuration = phaseDur.key === phaseKey ? phaseDur.max : Math.max(remainingSec, 1);
+  const maxDuration =
+    phaseDur.key === phaseKey ? phaseDur.max : Math.max(remainingSec, 1);
 
   const progressPct =
     snapshot.phase_ends_at !== null
-      ? Math.max(0, Math.min(100, (remainingSec / Math.max(maxDuration, 0.1)) * 100))
+      ? Math.max(
+          0,
+          Math.min(100, (remainingSec / Math.max(maxDuration, 0.1)) * 100),
+        )
       : 100;
 
   const isBuzzerPhase =
@@ -123,7 +132,7 @@ export function QuestionArena({
   const isTeamCooldown = Boolean(
     myTeam &&
       (myTeam.blocked_for_question ||
-        myTeam.cooldown_until > snapshot.server_now)
+        myTeam.cooldown_until > snapshot.server_now),
   );
   const isFalsestartLocked = Boolean(me?.falsestart_locked);
   const isCaptainBlocked =
@@ -173,12 +182,10 @@ export function QuestionArena({
 
   if (!q) {
     return (
-      <div className="flex min-h-[320px] items-center justify-center rounded-3xl border border-slate-700/50 bg-[#0f172a]/90 p-8 text-center">
-        <div className="space-y-2">
-          <Sparkles className="mx-auto h-8 w-8 animate-pulse text-amber-400" />
-          <p className="text-base font-medium text-slate-300">
-            Загрузка вопроса...
-          </p>
+      <div className="flex min-h-[340px] items-center justify-center rounded-3xl border-2 border-sky-400/35 bg-gradient-to-b from-[#0b1d4d] to-[#04091a] p-8 text-center">
+        <div className="space-y-3">
+          <Sparkles className="mx-auto h-10 w-10 animate-pulse text-amber-300" />
+          <p className="text-xl font-bold text-blue-100">Загрузка вопроса...</p>
         </div>
       </div>
     );
@@ -186,6 +193,7 @@ export function QuestionArena({
 
   const specialBadge = SPECIAL_BADGE_MAP[q.type];
   const emojiRebus = isEmojiHeavy(q.visible_text);
+  const isLongQuestion = q.visible_text.length > 190;
 
   const answeringTeam = q.answering_team_id
     ? snapshot.teams.find((t) => t.team_id === q.answering_team_id)
@@ -198,7 +206,7 @@ export function QuestionArena({
     snapshot.phase === "TEAM_ANSWER_INPUT" ||
     snapshot.phase === "SOLO_ANSWER_INPUT";
   const isMyTeamAnswering = Boolean(
-    myTeam && q.answering_team_id === myTeam.team_id
+    myTeam && q.answering_team_id === myTeam.team_id,
   );
   const canSubmitTeamAnswer =
     isAnswerInputPhase &&
@@ -212,7 +220,7 @@ export function QuestionArena({
 
   const activeTeamsCount = snapshot.teams.length;
   const submittedAllCount = snapshot.teams.filter(
-    (t) => t.has_submitted_all
+    (t) => t.has_submitted_all,
   ).length;
 
   const handleSubmitSingle = (e: React.FormEvent) => {
@@ -237,87 +245,93 @@ export function QuestionArena({
     (snapshot.phase === "QUESTION_READING" &&
       snapshot.settings.falsestart_mode === "off");
 
+  const ceilRemaining = Math.max(0, Math.ceil(remainingSec));
+
   return (
     <motion.section
       key={q.cell_id}
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className="relative flex flex-col gap-4 rounded-3xl border border-slate-700/60 bg-gradient-to-b from-[#131c31]/95 to-[#0b1224]/95 p-4 shadow-2xl backdrop-blur-xl sm:p-6"
+      transition={{ duration: 0.12, ease: "easeOut" }}
+      className="tv-gpu relative flex flex-col gap-4 rounded-3xl border-2 border-sky-400/35 bg-gradient-to-b from-[#11296b] via-[#0b1d4d] to-[#04091a] p-4 shadow-[0_14px_48px_rgba(4,9,26,0.85)] sm:p-6"
     >
-      {/* Top Bar */}
+      {/* Top Broadcast Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="rounded-xl border border-slate-600/50 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-200 sm:text-sm">
+          <span className="rounded-xl border border-sky-400/45 bg-[#14327d] px-4 py-1.5 text-sm font-extrabold tracking-wide text-white uppercase sm:text-base">
             {q.display_topic || q.theme_title}
           </span>
-          <span className="inline-flex items-center rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 px-3.5 py-1.5 text-sm font-black tracking-wide text-amber-300 shadow-[0_0_20px_rgba(245,197,66,0.2)] sm:text-base">
+          <span className="inline-flex items-center rounded-xl border-2 border-amber-400/75 bg-gradient-to-r from-amber-500/25 to-yellow-400/20 px-4 py-1.5 text-base font-black tracking-wide text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)] sm:text-xl">
             {q.price}
           </span>
           {specialBadge && (
             <span
-              className={`inline-flex items-center rounded-xl border px-3 py-1.5 text-xs font-bold tracking-wide sm:text-sm ${specialBadge.className}`}
+              className={`inline-flex items-center rounded-xl border px-3.5 py-1.5 text-xs font-black tracking-wide sm:text-sm ${specialBadge.className}`}
             >
               {specialBadge.label}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           {snapshot.paused && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/20 px-3.5 py-1 text-xs font-black text-amber-300">
               <Pause className="h-3.5 w-3.5" /> ПАУЗА
             </span>
           )}
           {snapshot.phase_ends_at !== null && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/80 px-3 py-1.5 font-mono text-sm font-bold text-slate-200">
+            <div
+              className={`flex items-center gap-2 rounded-xl border-2 px-4 py-1.5 font-mono text-base font-black sm:text-lg ${
+                remainingSec <= 5
+                  ? "border-rose-400/80 bg-rose-950/70 text-rose-300 shadow-[0_0_16px_rgba(244,63,94,0.35)]"
+                  : "border-sky-400/50 bg-[#061130] text-sky-300"
+              }`}
+            >
               <Clock
-                className={`h-4 w-4 ${
+                className={`h-5 w-5 ${
                   remainingSec <= 5
                     ? "animate-pulse text-rose-400"
                     : "text-sky-400"
                 }`}
               />
-              <span className={remainingSec <= 5 ? "text-rose-400" : ""}>
-                {Math.max(0, Math.ceil(remainingSec))}с
-              </span>
+              <span>{ceilRemaining}с</span>
             </div>
           )}
         </div>
       </div>
 
-      {/* Smooth Time Progress Bar */}
+      {/* Crisp Time Progress Bar */}
       {snapshot.phase_ends_at !== null && (
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
-          <motion.div
-            className={`h-full rounded-full transition-colors duration-300 ${
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#04091a] ring-1 ring-sky-400/25">
+          <div
+            className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
               remainingSec <= 4
-                ? "bg-gradient-to-r from-rose-500 to-orange-400"
+                ? "bg-gradient-to-r from-rose-500 to-amber-400"
                 : isBuzzWindow
-                  ? "bg-gradient-to-r from-emerald-400 to-teal-400"
-                  : "bg-gradient-to-r from-blue-500 to-amber-400"
+                  ? "bg-gradient-to-r from-emerald-400 to-sky-400"
+                  : "bg-gradient-to-r from-sky-400 to-amber-300"
             }`}
-            initial={false}
-            animate={{ width: `${progressPct}%` }}
-            transition={{ duration: 0.2, ease: "linear" }}
+            style={{ width: `${progressPct}%` }}
           />
         </div>
       )}
 
       {/* Media Slot */}
       {mediaSlot && (
-        <div className="overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950/70">
+        <div className="overflow-hidden rounded-2xl border-2 border-sky-400/35 bg-[#04091a]">
           {mediaSlot}
         </div>
       )}
 
-      {/* Question Text */}
-      <div className="flex min-h-[140px] items-center justify-center rounded-2xl border border-slate-700/40 bg-[#090f20]/80 px-4 py-6 text-center sm:min-h-[180px] sm:px-8 sm:py-8">
+      {/* Central Royal Sapphire TV Screen */}
+      <div className="flex min-h-[220px] items-center justify-center rounded-2xl border-2 border-amber-400/50 bg-gradient-to-b from-[#0e2561] via-[#091842] to-[#04091a] px-5 py-8 text-center shadow-[inset_0_0_40px_rgba(56,189,248,0.12),0_0_28px_rgba(251,191,36,0.12)] sm:min-h-[290px] sm:px-10 sm:py-10 lg:min-h-[340px]">
         <p
           className={
             emojiRebus
-              ? "select-none text-4xl leading-snug tracking-widest sm:text-5xl md:text-6xl"
-              : "text-xl font-semibold leading-relaxed text-slate-50 sm:text-2xl md:text-3xl"
+              ? "select-none text-5xl leading-snug tracking-widest drop-shadow-[0_4px_14px_rgba(0,0,0,0.7)] sm:text-7xl lg:text-8xl"
+              : isLongQuestion
+                ? "text-xl font-bold leading-[1.34] tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] sm:text-3xl lg:text-4xl"
+                : "text-2xl font-bold leading-[1.34] tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] sm:text-4xl lg:text-[2.6rem] xl:text-5xl"
           }
         >
           {q.visible_text || "…"}
@@ -328,29 +342,29 @@ export function QuestionArena({
       {isBuzzerPhase && (
         <div className="pt-1">
           {isFalsestartLocked || isTeamCooldown ? (
-            <div className="flex min-h-[84px] w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-rose-500/60 bg-rose-950/50 px-6 py-4 text-center shadow-[0_0_25px_rgba(244,63,94,0.2)]">
-              <div className="flex items-center gap-2 text-base font-black tracking-wide text-rose-300 sm:text-lg">
-                <AlertTriangle className="h-5 w-5" />
+            <div className="flex min-h-[92px] w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-rose-500/70 bg-rose-950/60 px-6 py-4 text-center shadow-[0_0_24px_rgba(244,63,94,0.25)]">
+              <div className="flex items-center gap-2 text-lg font-black tracking-wide text-rose-200 sm:text-xl">
+                <AlertTriangle className="h-6 w-6 text-rose-400" />
                 {isFalsestartLocked
                   ? "ФАЛЬСТАРТ! ВЫ ЗАБЛОКИРОВАНЫ"
                   : "КОМАНДА ЗАБЛОКИРОВАНА"}
               </div>
-              <p className="text-xs text-rose-200/80 sm:text-sm">
+              <p className="text-sm font-semibold text-rose-200/85">
                 Дождитесь следующего вопроса или разблокировки
               </p>
             </div>
           ) : isSpectator || isHumanHostNoTeam ? (
-            <div className="flex min-h-[72px] w-full items-center justify-center rounded-2xl border border-slate-700/60 bg-slate-900/60 px-6 py-4 text-sm font-semibold text-slate-400">
+            <div className="flex min-h-[76px] w-full items-center justify-center rounded-2xl border border-sky-400/30 bg-[#081538] px-6 py-4 text-base font-bold text-blue-200">
               {isHumanHostNoTeam
                 ? "Режим живого ведущего: игроки готовятся жать кнопку"
                 : "Вы наблюдаете за раундом"}
             </div>
           ) : isCaptainBlocked ? (
-            <div className="flex min-h-[72px] w-full items-center justify-center rounded-2xl border border-slate-700/60 bg-slate-900/60 px-6 py-4 text-sm font-semibold text-slate-300">
+            <div className="flex min-h-[76px] w-full items-center justify-center rounded-2xl border border-sky-400/30 bg-[#081538] px-6 py-4 text-base font-bold text-blue-100">
               В этом режиме кнопку жмёт только капитан команды
             </div>
           ) : (
-            <motion.button
+            <button
               type="button"
               disabled={!canPressBuzzer}
               onPointerDown={(e) => {
@@ -363,65 +377,73 @@ export function QuestionArena({
                   triggerBuzz();
                 }
               }}
-              whileTap={canPressBuzzer ? { scale: 0.97 } : undefined}
-              className={`group relative flex min-h-[96px] w-full touch-manipulation select-none flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-6 py-5 text-center transition-all sm:min-h-[112px] ${
+              className={`group relative flex min-h-[100px] w-full touch-manipulation select-none flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-6 py-5 text-center transition-transform duration-75 active:scale-[0.985] sm:min-h-[116px] ${
                 isReadingFalsestartWait
-                  ? "border-amber-400/70 bg-gradient-to-br from-slate-900 via-blue-950/80 to-amber-950/50 text-amber-200 shadow-[0_0_24px_rgba(59,130,246,0.25)] hover:border-amber-300"
-                  : "animate-pulse border-emerald-300 bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-[0_0_40px_rgba(16,185,129,0.55)] hover:brightness-110"
+                  ? "border-amber-400/80 bg-gradient-to-br from-[#14327d] via-[#0b1d4d] to-[#06102e] text-amber-200 shadow-[0_0_24px_rgba(251,191,36,0.25)] hover:border-yellow-300"
+                  : "border-emerald-300 bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-[0_0_36px_rgba(16,185,129,0.55)] hover:brightness-110"
               } disabled:cursor-not-allowed disabled:opacity-50`}
             >
-              <div className="flex items-center gap-2.5 text-2xl font-black tracking-wider sm:text-3xl">
-                <Zap className="h-7 w-7 fill-current" />
+              <div className="flex items-center gap-3 text-2xl font-black tracking-wider sm:text-4xl">
+                <Zap className="h-8 w-8 fill-current" />
                 {isReadingFalsestartWait
                   ? "ЖДИТЕ СИГНАЛА..."
                   : isBuzzWindow && snapshot.phase === "BUZZ_WINDOW"
                     ? "МОЖНО ЖАТЬ!"
                     : "ЖМЯК!"}
               </div>
-              <span className="text-xs font-bold uppercase tracking-widest opacity-90 sm:text-sm">
+              <span className="text-xs font-black uppercase tracking-widest opacity-95 sm:text-sm">
                 {isReadingFalsestartWait
                   ? "(НЕ ФАЛЬСТАРТНИ!)"
                   : "(ПРОБЕЛ / ТАП)"}
               </span>
-            </motion.button>
+            </button>
           )}
         </div>
       )}
 
       {/* Team / Solo Answer Input Phase */}
       {isAnswerInputPhase && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="space-y-4 rounded-2xl border border-slate-700/60 bg-slate-900/75 p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+        <div className="space-y-4 rounded-2xl border-2 border-amber-400/50 bg-[#081538] p-4 shadow-lg sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
               {answeringTeam && (
                 <span
-                  className="h-3.5 w-3.5 rounded-full"
+                  className="h-4 w-4 rounded-full ring-2 ring-white/40"
                   style={{ backgroundColor: answeringTeam.color }}
                 />
               )}
-              <span className="text-sm font-bold text-slate-200 sm:text-base">
+              <span className="text-base font-extrabold text-white sm:text-xl">
                 Отвечает:{" "}
                 <span className="text-amber-300">
                   {answeringTeam?.name ?? "Команда"}
                 </span>
                 {answeringPlayer ? ` (${answeringPlayer.name})` : ""}
               </span>
+              {snapshot.phase === "SOLO_ANSWER_INPUT" && (
+                <span className="rounded-full border border-violet-400/50 bg-violet-500/20 px-3 py-0.5 text-xs font-black text-violet-200">
+                  Личный ответ
+                </span>
+              )}
             </div>
-            {snapshot.phase === "SOLO_ANSWER_INPUT" && (
-              <span className="rounded-full bg-violet-500/20 px-2.5 py-0.5 text-xs font-bold text-violet-300">
-                Личный ответ
-              </span>
+
+            {snapshot.phase_ends_at !== null && (
+              <div
+                className={`inline-flex items-center gap-2 rounded-xl border-2 px-4 py-1.5 font-mono text-lg font-black sm:text-2xl ${
+                  remainingSec <= 5
+                    ? "border-rose-400 bg-rose-950/80 text-rose-300 animate-pulse"
+                    : "border-amber-400/60 bg-[#04091a] text-amber-300"
+                }`}
+              >
+                <Clock className="h-5 w-5" />
+                {ceilRemaining}с
+              </div>
             )}
           </div>
 
           {canSubmitTeamAnswer ? (
             <form
               onSubmit={handleSubmitSingle}
-              className="flex flex-col gap-2.5 sm:flex-row"
+              className="flex flex-col gap-3 sm:flex-row"
             >
               <input
                 type="text"
@@ -429,57 +451,68 @@ export function QuestionArena({
                 value={draftAnswer}
                 onChange={(e) => setDraftAnswer(e.target.value)}
                 placeholder="Введите ваш ответ..."
-                className="min-h-[48px] flex-1 rounded-xl border border-emerald-400/50 bg-[#070b19] px-4 py-3 text-base font-medium text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30"
+                className="min-h-[60px] flex-1 rounded-xl border-2 border-emerald-400/70 bg-[#04091a] px-5 py-3 text-xl font-bold text-white placeholder:text-blue-300/45 focus:border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-400/35 sm:text-2xl"
               />
               <button
                 type="submit"
                 disabled={!draftAnswer.trim()}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-base font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[60px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-7 py-3 text-lg font-black text-[#04091a] transition-transform duration-75 hover:bg-emerald-400 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40 sm:text-xl"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-5 w-5" />
                 Ответить
               </button>
             </form>
           ) : isMyTeamAnswering ? (
-            <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-200">
+            <div className="rounded-xl border border-amber-400/45 bg-amber-500/15 px-5 py-4 text-base font-bold text-amber-200">
               💡 Накидывайте версии в командный чат — капитан вставит их в 1
               клик!
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-700/60 bg-slate-950/60 px-4 py-3 text-sm text-slate-400">
+            <div className="rounded-xl border border-sky-400/30 bg-[#04091a]/80 px-5 py-4 text-base font-bold text-blue-200">
               Ожидаем ответ команды {answeringTeam?.name ?? ""}...
             </div>
           )}
-        </motion.div>
+        </div>
       )}
 
       {/* For All Input Phase */}
       {snapshot.phase === "FOR_ALL_INPUT" && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="space-y-4 rounded-2xl border border-sky-500/40 bg-sky-950/20 p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-sm font-bold text-sky-300 sm:text-base">
-              <Users className="h-4 w-4" />
-              Вопрос для всех команд
-            </span>
-            <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-200">
-              Ответили: {submittedAllCount} / {activeTeamsCount}
-            </span>
+        <div className="space-y-4 rounded-2xl border-2 border-sky-400/60 bg-[#081538] p-4 shadow-lg sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-2 text-base font-black text-sky-300 sm:text-xl">
+                <Users className="h-5 w-5" />
+                Вопрос для всех команд
+              </span>
+              <span className="rounded-full border border-sky-400/45 bg-[#14327d] px-3.5 py-1 text-xs font-black text-sky-200 sm:text-sm">
+                Ответили: {submittedAllCount} / {activeTeamsCount}
+              </span>
+            </div>
+
+            {snapshot.phase_ends_at !== null && (
+              <div
+                className={`inline-flex items-center gap-2 rounded-xl border-2 px-4 py-1.5 font-mono text-lg font-black sm:text-2xl ${
+                  remainingSec <= 5
+                    ? "border-rose-400 bg-rose-950/80 text-rose-300 animate-pulse"
+                    : "border-sky-400/60 bg-[#04091a] text-sky-300"
+                }`}
+              >
+                <Clock className="h-5 w-5" />
+                {ceilRemaining}с
+              </div>
+            )}
           </div>
 
           {myTeam && !isSpectator && !isHumanHostNoTeam ? (
             myTeam.has_submitted_all ? (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3.5 text-sm font-bold text-emerald-300 sm:text-base">
-                <CheckCircle2 className="h-5 w-5 shrink-0" />
+              <div className="flex items-center gap-2.5 rounded-xl border-2 border-emerald-400/60 bg-emerald-500/15 px-5 py-4 text-base font-black text-emerald-200 sm:text-lg">
+                <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-300" />
                 Ответ команды принят ✅
               </div>
             ) : (
               <form
                 onSubmit={handleSubmitForAll}
-                className="flex flex-col gap-2.5 sm:flex-row"
+                className="flex flex-col gap-3 sm:flex-row"
               >
                 <input
                   type="text"
@@ -487,36 +520,36 @@ export function QuestionArena({
                   value={draftAnswer}
                   onChange={(e) => setDraftAnswer(e.target.value)}
                   placeholder="Ответ вашей команды..."
-                  className="min-h-[48px] flex-1 rounded-xl border border-sky-400/50 bg-[#070b19] px-4 py-3 text-base font-medium text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+                  className="min-h-[60px] flex-1 rounded-xl border-2 border-sky-400/70 bg-[#04091a] px-5 py-3 text-xl font-bold text-white placeholder:text-blue-300/45 focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-400/35 sm:text-2xl"
                 />
                 <button
                   type="submit"
                   disabled={!draftAnswer.trim()}
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-sky-500 px-6 py-3 text-base font-bold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex min-h-[60px] items-center justify-center gap-2 rounded-xl bg-sky-400 px-7 py-3 text-lg font-black text-[#04091a] transition-transform duration-75 hover:bg-sky-300 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40 sm:text-xl"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="h-5 w-5" />
                   Отправить
                 </button>
               </form>
             )
           ) : (
-            <div className="text-sm text-slate-400">
+            <div className="text-base font-bold text-blue-200">
               Команды вводят свои ответы...
             </div>
           )}
-        </motion.div>
+        </div>
       )}
 
       {/* Judgement Phase */}
       {snapshot.phase === "JUDGEMENT" && (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-amber-400/30 bg-slate-900/80 p-5 text-center">
-          <Gavel className="h-7 w-7 animate-bounce text-amber-400" />
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-amber-400/50 bg-[#081538] p-6 text-center">
+          <Gavel className="h-8 w-8 animate-bounce text-amber-300" />
           {q.submitted_answer && (
-            <p className="text-base font-semibold text-slate-100 sm:text-lg">
+            <p className="text-xl font-black text-white sm:text-2xl">
               Ответ: «{q.submitted_answer}»
             </p>
           )}
-          <p className="text-sm text-slate-400">
+          <p className="text-base font-semibold text-blue-200">
             {snapshot.settings.host_mode === "ai"
               ? "ИИ-судья оценивает ответ..."
               : "Ведущий проверяет ответ..."}
@@ -524,83 +557,105 @@ export function QuestionArena({
         </div>
       )}
 
-      {/* Question Reveal Phase */}
-      <AnimatePresence>
-        {snapshot.phase === "QUESTION_REVEAL" && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="space-y-4 rounded-2xl border border-slate-700/70 bg-slate-900/90 p-4 sm:p-5"
-          >
-            {q.last_verdict && (
-              <div
-                className={`flex flex-col gap-1.5 rounded-2xl border p-4 ${
-                  q.last_verdict === "correct"
-                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-                    : "border-rose-400/50 bg-rose-500/15 text-rose-200"
-                }`}
-              >
-                <div className="flex items-center gap-2 text-lg font-black sm:text-xl">
-                  {q.last_verdict === "correct" ? (
-                    <>
-                      <CheckCircle2 className="h-6 w-6 text-emerald-400" />
-                      <span>ВЕРНО +{q.price}</span>
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="h-6 w-6 text-rose-400" />
-                      <span>
-                        НЕВЕРНО {q.type === "no_risk" ? "0" : `-${q.price}`}
-                      </span>
-                    </>
-                  )}
-                </div>
-                {q.verdict_reason && (
-                  <p className="text-sm opacity-90">{q.verdict_reason}</p>
+      {/* Question Reveal Phase — ALWAYS shows verdict banner & GIANT correct answer */}
+      {snapshot.phase === "QUESTION_REVEAL" && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.12, ease: "easeOut" }}
+          className="tv-gpu space-y-4 rounded-2xl border-2 border-sky-400/40 bg-[#071336] p-4 sm:p-6"
+        >
+          {/* Outcome Status Banner (ALWAYS rendered) */}
+          {q.last_verdict === "correct" ? (
+            <div className="flex flex-col gap-2 rounded-2xl border-2 border-emerald-400/70 bg-emerald-500/20 p-4 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.2)] sm:p-5">
+              <div className="flex flex-wrap items-center gap-2.5 text-xl font-black sm:text-2xl">
+                <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-300" />
+                <span>✅ ВЕРНО! +{q.price}</span>
+                {answeringTeam && (
+                  <span className="rounded-full border border-emerald-300/40 bg-emerald-950/50 px-3 py-0.5 text-sm font-extrabold text-emerald-200">
+                    {answeringTeam.name}
+                    {answeringPlayer ? ` (${answeringPlayer.name})` : ""}
+                  </span>
                 )}
               </div>
-            )}
-
-            <div className="space-y-2 rounded-2xl border border-slate-700/60 bg-[#070b19]/80 p-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
-                <ShieldCheck className="h-4 w-4" />
-                Правильный ответ
-              </div>
-              <p className="text-lg font-extrabold text-white sm:text-xl">
-                {q.revealed_answer ?? "—"}
-              </p>
-              {q.revealed_comment && (
-                <p className="pt-1 text-sm leading-relaxed text-slate-300">
-                  {q.revealed_comment}
+              {q.verdict_reason && (
+                <p className="text-base font-medium text-emerald-100/95 sm:text-lg">
+                  {q.verdict_reason}
                 </p>
               )}
             </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              {q.can_appeal && (
-                <button
-                  type="button"
-                  onClick={() => onAction({ type: "appeal_verdict" })}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-sm font-bold text-amber-200 transition hover:bg-amber-500/25"
-                >
-                  <Scale className="h-4 w-4" />
-                  ⚖️ Оспорить (Апелляция ИИ-судье)
-                </button>
-              )}
-              {isHost && (
-                <button
-                  type="button"
-                  onClick={() => onAction({ type: "next_phase" })}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-400"
-                >
-                  Дальше →
-                </button>
+          ) : q.last_verdict === "incorrect" ? (
+            <div className="flex flex-col gap-2 rounded-2xl border-2 border-rose-400/70 bg-rose-500/20 p-4 text-rose-100 shadow-[0_0_24px_rgba(244,63,94,0.2)] sm:p-5">
+              <div className="flex flex-wrap items-center gap-2.5 text-xl font-black sm:text-2xl">
+                <XCircle className="h-7 w-7 shrink-0 text-rose-300" />
+                <span>
+                  ❌ НЕВЕРНО ({q.type === "no_risk" ? "0" : `-${q.price}`})
+                </span>
+                {answeringTeam && (
+                  <span className="rounded-full border border-rose-300/40 bg-rose-950/50 px-3 py-0.5 text-sm font-extrabold text-rose-200">
+                    {answeringTeam.name}
+                    {answeringPlayer ? ` (${answeringPlayer.name})` : ""}
+                  </span>
+                )}
+              </div>
+              {q.verdict_reason && (
+                <p className="text-base font-medium text-rose-100/95 sm:text-lg">
+                  {q.verdict_reason}
+                </p>
               )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-2xl border-2 border-amber-400/70 bg-gradient-to-r from-amber-500/20 via-[#14327d]/80 to-sky-500/20 p-4 text-amber-100 shadow-[0_0_24px_rgba(251,191,36,0.2)] sm:p-5">
+              <div className="flex items-center gap-2.5 text-xl font-black text-amber-300 sm:text-2xl">
+                <Clock className="h-7 w-7 shrink-0 text-amber-300" />
+                <span>⏱ НИКТО НЕ УГАДАЛ</span>
+              </div>
+              <p className="text-base font-semibold text-blue-100 sm:text-lg">
+                {q.verdict_reason || "Время на нажатие кнопки вышло"}
+              </p>
+            </div>
+          )}
+
+          {/* GIANT Gold Correct Answer Plaque */}
+          <div className="w-full space-y-3 rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#162d6e] via-[#0d1f52] to-[#06102e] p-5 shadow-[0_0_32px_rgba(251,191,36,0.22)] sm:p-7">
+            <div className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.2em] text-amber-300 sm:text-base">
+              <ShieldCheck className="h-5 w-5 text-amber-300" />
+              ПРАВИЛЬНЫЙ ОТВЕТ
+            </div>
+            <p className="text-3xl font-black leading-tight tracking-tight text-amber-300 drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)] sm:text-5xl lg:text-6xl">
+              {q.revealed_answer ?? "—"}
+            </p>
+            {q.revealed_comment && (
+              <p className="pt-1 text-base leading-relaxed text-blue-100/95 sm:text-xl lg:text-2xl">
+                {q.revealed_comment}
+              </p>
+            )}
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+            {q.can_appeal && (
+              <button
+                type="button"
+                onClick={() => onAction({ type: "appeal_verdict" })}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-amber-400/65 bg-amber-500/20 px-5 py-2.5 text-base font-black text-amber-200 transition-transform duration-75 hover:bg-amber-500/30 active:scale-[0.985]"
+              >
+                <Scale className="h-5 w-5" />
+                ⚖️ Оспорить (Апелляция ИИ-судье)
+              </button>
+            )}
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => onAction({ type: "next_phase" })}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-6 py-2.5 text-base font-black text-[#04091a] shadow-[0_0_20px_rgba(251,191,36,0.35)] transition-transform duration-75 hover:brightness-105 active:scale-[0.985]"
+              >
+                Дальше →
+              </button>
+            )}
+          </div>
+        </motion.div>
+      )}
     </motion.section>
   );
 }

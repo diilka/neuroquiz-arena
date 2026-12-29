@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   Bot,
   Check,
+  Clock,
   Copy,
   Crown,
   Download,
@@ -270,7 +271,7 @@ export function LobbyView() {
           initial={{ opacity: 0, y: 18, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: "spring", stiffness: 240, damping: 24 }}
-          className="relative z-10 w-full max-w-lg rounded-3xl border border-white/15 bg-slate-900/75 p-5 shadow-2xl shadow-blue-950/80 backdrop-blur-xl sm:p-8"
+          className="relative z-10 w-full max-w-lg rounded-3xl border border-amber-400/25 bg-[#0c1e4f] p-5 shadow-2xl shadow-black/60 sm:p-8"
         >
           <div className="mb-6 text-center">
             <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/10 px-3.5 py-1 text-xs font-bold tracking-widest text-amber-300 uppercase">
@@ -285,7 +286,7 @@ export function LobbyView() {
             </p>
           </div>
 
-          <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-slate-950/70 p-1.5">
+          <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl border border-blue-400/20 bg-[#06102b] p-1.5">
             <button
               type="button"
               onClick={() => setAuthTab("create")}
@@ -517,7 +518,7 @@ export function LobbyView() {
         <motion.div
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="w-full rounded-3xl border border-amber-400/30 bg-slate-900/80 p-6 shadow-2xl shadow-blue-950/80 backdrop-blur-xl sm:p-8"
+          className="w-full rounded-3xl border border-amber-400/35 bg-[#0c1e4f] p-6 shadow-2xl shadow-black/60 sm:p-8"
         >
           <div className="mb-5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -605,10 +606,10 @@ export function LobbyView() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 px-3 py-4 sm:px-6 sm:py-6">
       {/* Top Room Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/15 bg-slate-900/75 p-4 shadow-xl backdrop-blur-xl sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-400/25 bg-[#0c1e4f] p-4 shadow-xl sm:px-6">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-2">
-            <span className="text-xs font-semibold text-amber-200/80 uppercase">
+          <div className="flex items-center gap-2 rounded-2xl border border-amber-400/50 bg-[#06102b] px-4 py-2">
+            <span className="text-xs font-bold text-amber-200 uppercase">
               Комната
             </span>
             <span className="text-xl font-black tracking-[0.2em] text-amber-300 sm:text-2xl">
@@ -624,7 +625,7 @@ export function LobbyView() {
           <button
             type="button"
             onClick={() => void handleCopyCode()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/60 px-3.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-800"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-blue-400/25 bg-[#06102b] px-3.5 text-xs font-bold text-slate-100 transition hover:border-amber-400/50 hover:bg-[#102866]"
           >
             {copiedCode ? (
               <Check className="h-4 w-4 text-emerald-400" />
@@ -637,9 +638,9 @@ export function LobbyView() {
           <button
             type="button"
             onClick={() => qrDialogRef.current?.showModal()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-blue-400/40 bg-blue-500/20 px-4 text-xs font-bold text-blue-100 transition hover:bg-blue-500/30"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-4 text-xs font-bold text-amber-200 transition hover:bg-amber-400/25"
           >
-            <QrCode className="h-4 w-4 text-blue-300" />
+            <QrCode className="h-4 w-4 text-amber-300" />
             QR-код для входа с телефона
           </button>
         </div>
@@ -655,7 +656,7 @@ export function LobbyView() {
           <button
             type="button"
             onClick={leaveRoom}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/15 px-3.5 text-xs font-bold text-rose-200 transition hover:bg-rose-500/25"
           >
             <LogOut className="h-4 w-4" />
             Выйти
@@ -667,9 +668,9 @@ export function LobbyView() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Teams Section */}
         <section className="space-y-4 lg:col-span-6">
-          <div className="rounded-3xl border border-white/15 bg-slate-900/75 p-4 shadow-xl backdrop-blur-xl sm:p-5">
+          <div className="rounded-3xl border border-blue-400/25 bg-[#0c1e4f] p-4 shadow-xl sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-lg font-black text-white">
+              <h2 className="flex items-center gap-2 text-xl font-black tracking-tight text-white">
                 <Users className="h-5 w-5 text-amber-400" />
                 Команды ({snapshot.teams.length}/6)
               </h2>
@@ -872,9 +873,9 @@ export function LobbyView() {
 
         {/* Host AI Pack Generator & Room Settings */}
         <section className="space-y-4 lg:col-span-6">
-          <div className="rounded-3xl border border-white/15 bg-slate-900/75 p-4 shadow-xl backdrop-blur-xl sm:p-5">
+          <div className="rounded-3xl border border-blue-400/25 bg-[#0c1e4f] p-4 shadow-xl sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-lg font-black text-white">
+              <h2 className="flex items-center gap-2 text-xl font-black tracking-tight text-white">
                 <Wand2 className="h-5 w-5 text-amber-400" />
                 ИИ-Генератор пака (OpenRouter)
               </h2>
@@ -1140,7 +1141,7 @@ export function LobbyView() {
                 </div>
 
                 {/* SIGame Feature Toggles & Room Settings */}
-                <div className="space-y-2.5 rounded-2xl border border-white/10 bg-slate-950/55 p-3">
+                <div className="space-y-2.5 rounded-2xl border border-blue-400/20 bg-[#06102b]/80 p-3">
                   <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-1 hover:bg-white/5">
                     <span className="text-xs font-medium text-slate-200">
                       Включить мультимедиа (Апож, первые ноты, клипы без звука,
@@ -1169,7 +1170,7 @@ export function LobbyView() {
 
                   <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-slate-400 uppercase">
+                      <label className="mb-1 block text-[11px] font-semibold text-slate-300 uppercase">
                         Фальстарты
                       </label>
                       <select
@@ -1182,7 +1183,7 @@ export function LobbyView() {
                             },
                           })
                         }
-                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-slate-900 px-3 text-xs font-semibold text-white"
+                        className="min-h-[44px] w-full rounded-xl border border-blue-400/25 bg-[#0c1e4f] px-3 text-xs font-semibold text-white"
                       >
                         <option value="balanced">Баланс</option>
                         <option value="strict">Строгий</option>
@@ -1191,7 +1192,7 @@ export function LobbyView() {
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-slate-400 uppercase">
+                      <label className="mb-1 block text-[11px] font-semibold text-slate-300 uppercase">
                         Ведущий
                       </label>
                       <select
@@ -1204,11 +1205,169 @@ export function LobbyView() {
                             },
                           })
                         }
-                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-slate-900 px-3 text-xs font-semibold text-white"
+                        className="min-h-[44px] w-full rounded-xl border border-blue-400/25 bg-[#0c1e4f] px-3 text-xs font-semibold text-white"
                       >
                         <option value="ai">ИИ-ведущий</option>
                         <option value="human">Живой ведущий</option>
                       </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Timings & Reading Speed */}
+                <div className="space-y-3 rounded-2xl border border-amber-400/30 bg-[#06102b]/90 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-2 text-sm font-black text-amber-300">
+                      <Clock className="h-4 w-4" />
+                      ⏱ Тайминги и скорость чтения
+                    </h3>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      Меняется мгновенно
+                    </span>
+                  </div>
+
+                  {/* Reading Speed */}
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-bold tracking-wide text-slate-300 uppercase">
+                      Скорость чтения вопроса
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      {[
+                        { wpm: 80, label: "🐢 Спокойно (80 сл/м)" },
+                        { wpm: 105, label: "🎙 Комфортно (105 сл/м)" },
+                        { wpm: 145, label: "⚡ Бодро (145 сл/м)" },
+                        { wpm: 600, label: "📄 Сразу весь текст" },
+                      ].map((opt) => {
+                        const active = snapshot.settings.reading_wpm === opt.wpm;
+                        return (
+                          <button
+                            key={opt.wpm}
+                            type="button"
+                            onClick={() =>
+                              sendAction({
+                                type: "update_settings",
+                                settings: { reading_wpm: opt.wpm },
+                              })
+                            }
+                            className={`min-h-[40px] cursor-pointer rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold transition ${
+                              active
+                                ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                                : "border-blue-400/20 bg-[#0c1e4f]/70 text-slate-300 hover:border-blue-400/50 hover:text-white"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Answer Time */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold tracking-wide text-slate-300 uppercase">
+                        Время на ответ команды
+                      </span>
+                      <span className="font-mono text-lg font-black text-amber-300 tabular-nums">
+                        {snapshot.settings.answer_time_sec} с
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={60}
+                      step={5}
+                      value={snapshot.settings.answer_time_sec}
+                      onChange={(e) =>
+                        sendAction({
+                          type: "update_settings",
+                          settings: {
+                            answer_time_sec: Number(e.target.value),
+                          },
+                        })
+                      }
+                      aria-label="Время на ответ команды"
+                      className="h-2 w-full cursor-pointer accent-amber-400"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {[15, 25, 35, 45, 60].map((sec) => {
+                        const active =
+                          snapshot.settings.answer_time_sec === sec;
+                        return (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() =>
+                              sendAction({
+                                type: "update_settings",
+                                settings: { answer_time_sec: sec },
+                              })
+                            }
+                            className={`min-h-[32px] flex-1 cursor-pointer rounded-lg border px-2 text-xs font-black tabular-nums transition ${
+                              active
+                                ? "border-amber-400 bg-amber-400 text-slate-950"
+                                : "border-blue-400/20 bg-[#0c1e4f]/70 text-slate-300 hover:text-white"
+                            }`}
+                          >
+                            {sec}с
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Buzz Window & Reveal Time */}
+                  <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
+                        <span>Окно кнопки «Жмяк»</span>
+                        <span className="font-mono text-sm font-black text-amber-300 tabular-nums">
+                          {snapshot.settings.buzz_window_sec}с
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={20}
+                        step={1}
+                        value={snapshot.settings.buzz_window_sec}
+                        onChange={(e) =>
+                          sendAction({
+                            type: "update_settings",
+                            settings: {
+                              buzz_window_sec: Number(e.target.value),
+                            },
+                          })
+                        }
+                        aria-label="Окно нажатия кнопки Жмяк"
+                        className="h-2 w-full cursor-pointer accent-amber-400"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
+                        <span>Показ ответа</span>
+                        <span className="font-mono text-sm font-black text-amber-300 tabular-nums">
+                          {snapshot.settings.reveal_time_sec}с
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={15}
+                        step={1}
+                        value={snapshot.settings.reveal_time_sec}
+                        onChange={(e) =>
+                          sendAction({
+                            type: "update_settings",
+                            settings: {
+                              reveal_time_sec: Number(e.target.value),
+                            },
+                          })
+                        }
+                        aria-label="Время показа правильного ответа"
+                        className="h-2 w-full cursor-pointer accent-amber-400"
+                      />
                     </div>
                   </div>
                 </div>
