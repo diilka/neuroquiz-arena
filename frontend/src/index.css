@@ -1,13 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --studio-bg: #040817;
-  --studio-sapphire: #0b1d4d;
-  --studio-cobalt: #14327d;
-  --studio-border: rgba(56, 189, 248, 0.24);
-  --studio-gold: #fbbf24;
-  --studio-gold-bright: #fde047;
-  --studio-cyan: #38bdf8;
+  --studio-bg: #05070e;
+  --studio-surface: #0b101e;
+  --studio-surface-elevated: #10172a;
+  --studio-border: rgba(255, 255, 255, 0.08);
+  --studio-gold: #f5b841;
+  --studio-cobalt: #3b82f6;
+  --studio-emerald: #10b981;
+  --studio-coral: #f43f5e;
   --target-size: 24px;
   color-scheme: dark;
 }
@@ -22,14 +23,19 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background-color: #040817;
+  background-color: var(--studio-bg);
   background-image:
-    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(20, 50, 125, 0.72) 0%, rgba(10, 25, 66, 0.45) 45%, transparent 80%),
-    radial-gradient(circle at 50% 35%, #0a1942 0%, #040817 100%);
+    radial-gradient(
+      ellipse 85% 50% at 50% -12%,
+      rgba(59, 130, 246, 0.14) 0%,
+      rgba(16, 23, 42, 0.55) 48%,
+      transparent 82%
+    ),
+    radial-gradient(circle at 50% 35%, #0b101e 0%, #05070e 100%);
   background-attachment: fixed;
   color: #f8fafc;
   font-family:
-    Inter,
+    "Onest",
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
@@ -46,25 +52,108 @@ body {
   background: transparent;
 }
 
-/* Crisp TV Studio Scrollbar */
+/* Mathematical Fluid Typography Scale */
+.typo-display {
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 4.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+
+.typo-question {
+  font-size: clamp(1.35rem, 1.05rem + 1.45vw, 2.65rem);
+  line-height: 1.32;
+  letter-spacing: -0.018em;
+  font-weight: 700;
+  max-width: 58ch;
+}
+
+.typo-board-price {
+  font-family: "JetBrains Mono", monospace;
+  font-size: clamp(1.25rem, 0.95rem + 1.3vw, 2.35rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.typo-title {
+  font-size: clamp(1.05rem, 0.95rem + 0.45vw, 1.4rem);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+}
+
+.typo-label {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* React Bits Keyframes */
+@keyframes shine {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes star-border {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes aurora-drift-a {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, 3%, 0) scale(1.07);
+  }
+}
+
+@keyframes aurora-drift-b {
+  0%,
+  100% {
+    transform: translate3d(4%, 2%, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-5%, -3%, 0) scale(0.96);
+  }
+}
+
+/* Crisp Studio Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #04091a;
+  background: #05070e;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1a3a8a;
+  background: #10172a;
   border-radius: 9999px;
-  border: 1px solid rgba(251, 191, 36, 0.35);
+  border: 1px solid rgba(245, 184, 65, 0.28);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2550b8;
-  border-color: rgba(253, 224, 71, 0.7);
+  background: #1a2440;
+  border-color: rgba(245, 184, 65, 0.65);
 }
 
 /* Hardware-accelerated crisp studio transitions */

@@ -20,7 +20,15 @@ from pydantic import BaseModel
 from backend.config import SecretKey, settings
 from backend.game.manager import room_manager
 from backend.game.room import create_demo_pack
-from backend.schemas import GamePack, PackGenerateRequest
+from backend.packs_store import (
+    assemble_pack_from_themes,
+    delete_pack_from_history,
+    list_saved_packs,
+    list_saved_themes,
+    load_pack_from_history,
+    save_pack_to_history,
+)
+from backend.schemas import AssemblePackRequest, GamePack, PackGenerateRequest
 
 logger = logging.getLogger(__name__)
 
@@ -242,8 +250,70 @@ async def import_pack(room_code: str, pack: GamePack) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Комната не найдена.")
 
     room.load_pack(pack)
+    save_pack_to_history(pack, model_id="imported")
     await room.broadcast_snapshot()
     await room.broadcast_toast(f"Пак «{pack.title}» импортирован!", "success")
+    return {"ok": True, "pack_title": pack.title}
+
+
+@api_router.get("/packs/history")
+async def get_packs_history(q: str = Query(default="")) -> dict[str, Any]:
+    """Return saved packs and searchable themes from local server history."""
+    return {
+        "packs": list_saved_packs(),
+        "themes": list_saved_themes(q),
+    }
+
+
+@api_router.delete("/packs/history/{pack_id}")
+async def delete_pack_history_item(pack_id: str) -> dict[str, bool]:
+    """Delete a saved pack from local server history."""
+    return {"ok": delete_pack_from_history(pack_id)}
+
+
+@api_router.post("/rooms/{room_code}/pack/from-history/{pack_id}")
+async def load_pack_into_room_from_history(
+    room_code: str, pack_id: str
+) -> dict[str, Any]:
+    """Load a previously saved pack from history into the room."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    pack = load_pack_from_history(pack_id)
+    if not pack:
+        raise HTTPException(status_code=404, detail="Пак не найден в истории.")
+
+    await room.ensure_pack_media_resolved(pack)
+    room.load_pack(pack)
+    await room.broadcast_snapshot()
+    await room.broadcast_toast(f"Пак «{pack.title}» загружен из истории!", "success")
+    return {"ok": True, "pack_title": pack.title}
+
+
+@api_router.post("/rooms/{room_code}/pack/assemble")
+async def assemble_pack_into_room(
+    room_code: str, req: AssemblePackRequest
+) -> dict[str, Any]:
+    """Assemble a custom GamePack from saved themes and load it into the room."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    if not req.theme_keys:
+        raise HTTPException(
+            status_code=400, detail="Не выбрано ни одной темы для сборки пака."
+        )
+
+    try:
+        pack = assemble_pack_from_themes(req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    await room.ensure_pack_media_resolved(pack)
+    room.load_pack(pack)
+    await room.broadcast_snapshot()
+    await room.broadcast_toast(f"Сборный пак «{pack.title}» загружен!", "success")
     return {"ok": True, "pack_title": pack.title}
 
 

@@ -121,7 +121,7 @@ class PackGenerateRequest(BaseModel):
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     rounds_count: int = 3
     themes_per_round: int = 5
-    model_id: str = "deepseek/deepseek-chat"
+    model_id: str = "deepseek/deepseek-v4.1-flash-1017"
     judge_model_id: str = ""
     key_mode: KeyMode = "server"
     server_pin: str = ""
@@ -329,3 +329,38 @@ class PublicRoomSnapshot(BaseModel):
     room_has_byok_key: bool = False
     has_password: bool = False
     qr_join_url: str = ""
+    can_select_cell: bool = False
+    can_submit_answer: bool = False
+
+
+class SavedThemeEntry(BaseModel):
+    """Metadata of a single generated theme stored in pack history."""
+
+    theme_key: str
+    pack_id: str
+    pack_title: str
+    title: str
+    questions_count: int
+    has_multimedia: bool = False
+    created_at: float
+
+
+class SavedPackSummary(BaseModel):
+    """Summary of a persisted GamePack in local server history."""
+
+    pack_id: str
+    title: str
+    model_id: str = ""
+    created_at: float
+    rounds_count: int
+    themes_count: int
+    questions_count: int
+    theme_titles: list[str] = Field(default_factory=list)
+
+
+class AssemblePackRequest(BaseModel):
+    """Request to assemble a fresh GamePack out of existing saved themes."""
+
+    title: str = "Сборный микс из готовых тем"
+    theme_keys: list[str]
+    themes_per_round: int = 5

@@ -1,12 +1,15 @@
 import { create } from "zustand";
 import { toast } from "sonner";
 import type {
+  AssemblePackRequest,
   ClientWsAction,
   GamePack,
   HostMode,
   ModelInfo,
   PackGenerateRequest,
   PublicRoomSnapshot,
+  SavedPackSummary,
+  SavedThemeEntry,
   ServerWsMessage,
 } from "../types/game";
 import { soundEngine } from "../utils/soundEngine";
@@ -120,6 +123,9 @@ interface GameStoreState {
   error: string | null;
   models: ModelInfo[];
   modelsLoading: boolean;
+  savedPacks: SavedPackSummary[];
+  savedThemes: SavedThemeEntry[];
+  historyLoading: boolean;
 
   setDraftAnswer: (text: string) => void;
   setMuted: (muted: boolean) => void;
@@ -135,10 +141,15 @@ interface GameStoreState {
   importPack: (json: GamePack | string) => Promise<void>;
   exportPack: () => Promise<GamePack | null>;
   fetchModels: (query?: string) => Promise<ModelInfo[]>;
+  fetchPackHistory: (query?: string) => Promise<void>;
+  loadPackFromHistory: (packId: string) => Promise<void>;
+  assemblePackFromThemes: (req: AssemblePackRequest) => Promise<void>;
+  deleteSavedPack: (packId: string) => Promise<void>;
   leaveRoom: () => void;
 
   sendAction: (action: ClientWsAction) => void;
   getRemainingSeconds: () => number;
+  getLiveServerNow: () => number;
 }
 
 let wsInstance: WebSocket | null = null;
@@ -222,7 +233,10 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         if (msg.type === "snapshot") {
           const offset = msg.data.server_now * 1000 - Date.now();
           const youId = msg.data.you_player_id ?? get().playerId;
+          const prevCellId = get().snapshot?.active_question?.cell_id ?? null;
+          const nextCellId = msg.data.active_question?.cell_id ?? null;
           set({
+            ...(prevCellId !== nextCellId ? { draftAnswer: "" } : {}),
             snapshot: msg.data,
             clockOffsetMs: offset,
             playerId: youId,
@@ -300,6 +314,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     error: null,
     models: [],
     modelsLoading: false,
+    savedPacks: [],
+    savedThemes: [],
+    historyLoading: false,
 
     setDraftAnswer: (text) => set({ draftAnswer: text }),
 
@@ -631,6 +648,122 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
     },
 
+    fetchPackHistory: async (query) => {
+      set({ historyLoading: true });
+      try {
+        const q = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+        const res = await fetch(`/api/packs/history${q}`);
+        if (!res.ok) {
+          throw new Error(await parseError(res));
+        }
+        const data = (await res.json()) as {
+          packs?: SavedPackSummary[];
+          themes?: SavedThemeEntry[];
+        };
+        set({
+          savedPacks: data.packs ?? [],
+          savedThemes: data.themes ?? [],
+          historyLoading: false,
+        });
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Не удалось загрузить историю паков";
+        set({ historyLoading: false, error: message });
+        toast.error(message);
+      }
+    },
+
+    loadPackFromHistory: async (packId) => {
+      const { roomCode, sessionToken } = get();
+      if (!roomCode || !sessionToken) return;
+      set({ isLoading: true, error: null });
+      try {
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(roomCode)}/pack/from-history/${encodeURIComponent(packId)}`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${sessionToken}`,
+            },
+          },
+        );
+        if (!res.ok) {
+          throw new Error(await parseError(res));
+        }
+        set({ isLoading: false });
+        toast.success("Пак загружен из истории!");
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Не удалось загрузить пак из истории";
+        set({ isLoading: false, error: message });
+        toast.error(message);
+        throw err;
+      }
+    },
+
+    assemblePackFromThemes: async (req) => {
+      const { roomCode, sessionToken } = get();
+      if (!roomCode || !sessionToken) return;
+      set({ isLoading: true, error: null });
+      try {
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(roomCode)}/pack/assemble`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${sessionToken}`,
+            },
+            body: JSON.stringify(req),
+          },
+        );
+        if (!res.ok) {
+          throw new Error(await parseError(res));
+        }
+        set({ isLoading: false });
+        toast.success("Пак собран из выбранных тем!");
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Не удалось собрать пак из тем";
+        set({ isLoading: false, error: message });
+        toast.error(message);
+        throw err;
+      }
+    },
+
+    deleteSavedPack: async (packId) => {
+      const { sessionToken } = get();
+      try {
+        const res = await fetch(
+          `/api/packs/history/${encodeURIComponent(packId)}`,
+          {
+            method: "DELETE",
+            headers: sessionToken
+              ? { Authorization: `Bearer ${sessionToken}` }
+              : undefined,
+          },
+        );
+        if (!res.ok) {
+          throw new Error(await parseError(res));
+        }
+        set((state) => ({
+          savedPacks: state.savedPacks.filter((p) => p.pack_id !== packId),
+          savedThemes: state.savedThemes.filter((t) => t.pack_id !== packId),
+        }));
+        toast.success("Пак удалён из истории");
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Не удалось удалить пак";
+        toast.error(message);
+      }
+    },
+
     leaveRoom: () => {
       closeSocket();
       saveSession(null);
@@ -659,5 +792,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const serverNowApprox = Date.now() + clockOffsetMs;
       return Math.max(0, (snapshot.phase_ends_at * 1000 - serverNowApprox) / 1000);
     },
+
+    getLiveServerNow: () => (Date.now() + get().clockOffsetMs) / 1000,
   };
 });

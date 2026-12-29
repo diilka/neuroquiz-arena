@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     ai_key_policy: Literal["hybrid", "byok_only", "server_only"] = "hybrid"
     openrouter_api_key: str = ""
     server_key_pin: str = ""
-    default_openrouter_model: str = "google/gemini-2.5-flash"
+    default_openrouter_model: str = "deepseek/deepseek-v4.1-flash-1017"
 
     def get_server_secret(self) -> SecretKey:
         """Return the server OpenRouter API key wrapped in SecretKey."""
