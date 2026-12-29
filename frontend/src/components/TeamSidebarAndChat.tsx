@@ -94,11 +94,11 @@ export function TeamSidebarAndChat({
 
   return (
     <>
-      {/* Top Horizontal TV Podium */}
+      {/* Compact Horizontal TV Podium (~56px row) */}
       {snapshot.teams.length > 0 && (
         <section
           aria-label="Трибуна команд"
-          className={`grid gap-2.5 sm:gap-3 ${podiumGridClass}`}
+          className={`grid shrink-0 gap-2 ${podiumGridClass}`}
         >
           {snapshot.teams.map((team) => {
             const members = snapshot.players.filter(
@@ -115,11 +115,11 @@ export function TeamSidebarAndChat({
             return (
               <div
                 key={team.team_id}
-                className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border px-3.5 py-2.5 transition-colors duration-150 sm:px-4 sm:py-3 ${
+                className={`relative flex min-h-[54px] items-center justify-between gap-2 overflow-hidden rounded-xl border px-3 py-1.5 transition-colors duration-150 ${
                   isAnswering
-                    ? "border-emerald-400 bg-[#0d2b2b] shadow-[0_0_24px_rgba(16,185,129,0.35)]"
+                    ? "border-emerald-400 bg-[#0d2b2b] shadow-[0_0_20px_rgba(16,185,129,0.35)]"
                     : isSelecting
-                      ? "border-amber-400/80 bg-[#18275c] shadow-[0_0_20px_rgba(251,191,36,0.2)]"
+                      ? "border-amber-400/90 bg-[#18275c] shadow-[0_0_18px_rgba(251,191,36,0.25)]"
                       : isMine
                         ? "border-blue-400/60 bg-[#0f2259]"
                         : "border-blue-400/20 bg-[#0c1e4f]/90"
@@ -127,83 +127,79 @@ export function TeamSidebarAndChat({
               >
                 {/* Neon Team Top Bar */}
                 <div
-                  className="absolute inset-x-0 top-0 h-1.5"
+                  className="absolute inset-x-0 top-0 h-1"
                   style={{
                     backgroundColor: team.color,
-                    boxShadow: `0 0 12px ${team.color}`,
+                    boxShadow: `0 0 10px ${team.color}`,
                   }}
                 />
 
-                <div className="flex items-start justify-between gap-2 pt-1">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="truncate text-sm font-black tracking-tight text-white sm:text-base">
-                        {team.name}
-                      </h3>
-                      {isMine && (
-                        <span className="shrink-0 rounded-md bg-blue-500/25 px-1.5 py-0.5 text-[10px] font-black text-blue-200">
-                          ВЫ
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                      {isAnswering && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-300">
-                          <Zap className="h-3 w-3" />
-                          ЖМЯК! Отвечает
-                        </span>
-                      )}
-                      {!isAnswering && isSelecting && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
-                          <Sparkles className="h-3 w-3" />
-                          Выбирает ячейку
-                        </span>
-                      )}
-                      {!isAnswering && isBlocked && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-400">
-                          <Lock className="h-3 w-3" />
-                          Блок
-                        </span>
-                      )}
-                    </div>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="truncate text-sm font-black tracking-tight text-white">
+                      {team.name}
+                    </h3>
+                    {isMine && (
+                      <span className="shrink-0 rounded bg-blue-500/30 px-1 py-0.5 text-[10px] font-black leading-none text-blue-200">
+                        ВЫ
+                      </span>
+                    )}
+                    {isAnswering ? (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                        <Zap className="h-3 w-3" />
+                        ОТВЕЧАЕТ
+                      </span>
+                    ) : isSelecting ? (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-400/50 bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+                        <Sparkles className="h-2.5 w-2.5" />
+                        ХОД: {team.name}
+                      </span>
+                    ) : isBlocked ? (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-rose-400">
+                        <Lock className="h-3 w-3" />
+                        Блок
+                      </span>
+                    ) : null}
                   </div>
 
-                  <motion.div
-                    key={team.score}
-                    initial={{ scale: 1.16 }}
-                    animate={{ scale: 1 }}
-                    transition={{ duration: 0.2 }}
-                    className="shrink-0 font-mono text-2xl font-black tracking-tight text-amber-300 tabular-nums sm:text-3xl"
-                  >
-                    {team.score}
-                  </motion.div>
+                  {members.length > 0 && (
+                    <div className="mt-0.5 flex items-center gap-1.5 overflow-hidden text-[11px] text-slate-300">
+                      {members.slice(0, 4).map((m) => (
+                        <span
+                          key={m.player_id}
+                          className={`inline-flex items-center gap-1 truncate ${
+                            m.falsestart_locked ? "text-rose-300" : ""
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              m.connected ? "bg-emerald-400" : "bg-slate-500"
+                            }`}
+                          />
+                          {m.is_captain && (
+                            <Crown className="h-2.5 w-2.5 shrink-0 text-amber-400" />
+                          )}
+                          <span className="max-w-[72px] truncate">{m.name}</span>
+                        </span>
+                      ))}
+                      {members.length > 4 && (
+                        <span className="text-[10px] text-slate-400">
+                          +{members.length - 4}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {members.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {members.map((m) => (
-                      <span
-                        key={m.player_id}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-medium ${
-                          m.falsestart_locked
-                            ? "border-rose-500/50 bg-rose-500/15 text-rose-200"
-                            : "border-blue-300/15 bg-[#06102b]/70 text-slate-200"
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            m.connected ? "bg-emerald-400" : "bg-slate-500"
-                          }`}
-                        />
-                        {m.is_captain && (
-                          <Crown className="h-3 w-3 text-amber-400" />
-                        )}
-                        <span className="max-w-[96px] truncate">{m.name}</span>
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <motion.div
+                  key={team.score}
+                  initial={{ scale: 1.14 }}
+                  animate={{ scale: 1 }}
+                  transition={{ duration: 0.2 }}
+                  className="shrink-0 font-mono text-2xl font-black tracking-tight text-amber-300 tabular-nums sm:text-3xl"
+                >
+                  {team.score}
+                </motion.div>
               </div>
             );
           })}

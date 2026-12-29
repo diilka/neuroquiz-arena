@@ -149,6 +149,7 @@ class RoomSettings(BaseModel):
     host_mode: HostMode = "ai"
     falsestart_mode: FalsestartMode = "balanced"
     buzzer_mode: BuzzerMode = "any_member"
+    turn_mode: Literal["by_turns", "classic"] = "by_turns"
     reading_wpm: int = 105
     buzz_window_sec: int = 8
     answer_time_sec: int = 25
@@ -226,6 +227,7 @@ class ActiveQuestionPublic(BaseModel):
     clip_duration_sec: int = 8
     unmute_media: bool = False
     visible_text: str
+    reading_duration_sec: float = 4.0
     total_words: int = 0
     revealed_words: int = 0
     answering_team_id: str | None = None

@@ -123,9 +123,9 @@ def _build_theme_prompts(
         media_rules = (
             "МУЛЬТИМЕДИА-ВОПРОСЫ (используй органично для 1-2 вопросов в подходящих темах, или больше если тема музыкальная/визуальная):\n"
             '1) media_kind="audio_clip" с media_effect из:\n'
-            '   - "normal" (угадай песню по первым 6-8 секундам)\n'
+            '   - "normal" (угадай песню по фрагменту припева)\n'
             '   - "audio_reversed" (АПОЖ — песня перевёрнута задом наперёд!)\n'
-            '   - "audio_fast" (ускоренный бурундук-трек)\n'
+            '   - "audio_fast" (ускоренный трек)\n'
             '   - "audio_slow" (замедленный бас-трек)\n'
             '   Для audio_clip поле media_query_en ОБЯЗАТЕЛЬНО должно быть точным "Artist - Song Title" '
             'реально существующего мирового или популярного русского хита в iTunes '
@@ -135,6 +135,15 @@ def _build_theme_prompts(
             'угадай песню или артиста по фрагменту знаменитого клипа БЕЗ ЗВУКА '
             '(media_query_en = "Artist Song Title" известного клипа, например: '
             '"Michael Jackson Thriller", "a-ha Take On Me", "PSY Gangnam Style", "Lady Gaga Bad Romance").\n'
+            '   СТРОГО ДЛЯ audio_clip И muted_video:\n'
+            '   - ЗАПРЕЩЕНО писать в question_text выдуманные технические детали вроде '
+            '«если ускорить этот трек в 6 раз», «если перевернуть эту песню про...» '
+            'и спойлерить название песни или имя исполнителя!\n'
+            '   - В question_text пиши ТОЛЬКО короткое естественное задание ведущего '
+            '(1 короткая фраза без фейковых цифр ускорения; можно лёгкий намёк на эпоху или жанр без названия).\n'
+            '   - Весь подробный текстовый вопрос с историей создания песни, фактами и описанием клипа '
+            'клади в fallback_text и comment!\n'
+            '   - По умолчанию ставь clip_duration_sec = 10 для audio_clip и muted_video.\n'
             '3) media_kind="image" с media_effect "normal" или "image_blur_reveal" '
             '(размытое изображение, которое плавно проявляется!) — '
             'точный заголовок статьи Википедии в media_query_en И media_query_ru '
@@ -169,7 +178,7 @@ def _build_theme_prompts(
         '      "media_effect": "normal",\n'
         '      "media_query_en": null,\n'
         '      "media_query_ru": null,\n'
-        '      "clip_duration_sec": 8,\n'
+        '      "clip_duration_sec": 10,\n'
         '      "question_text": "Текст вопроса",\n'
         '      "fallback_text": "Самодостаточный текстовый вариант вопроса",\n'
         '      "answer": "Основной ответ",\n'
@@ -277,11 +286,15 @@ def _sanitize_media_fields(
         media_kind = "none"
         media_effect = "normal"
 
-    clip_raw = raw_q.get("clip_duration_sec", 8)
-    try:
-        clip_duration = max(4, min(15, int(clip_raw)))
-    except (TypeError, ValueError):
-        clip_duration = 8
+    default_clip = 10 if media_kind in ("audio_clip", "muted_video") else 8
+    clip_raw = raw_q.get("clip_duration_sec")
+    if clip_raw is None:
+        clip_duration = default_clip
+    else:
+        try:
+            clip_duration = max(4, min(15, int(clip_raw)))
+        except (TypeError, ValueError):
+            clip_duration = default_clip
 
     return media_kind, media_effect, media_query_en, media_query_ru, clip_duration
 

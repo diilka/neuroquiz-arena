@@ -517,6 +517,50 @@ async def _resolve_video(
     return None
 
 
+_MEDIA_STUDIO_PROMPTS: dict[tuple[str, str], str] = {
+    ("audio_clip", "audio_reversed"): (
+        "🔄 АПОЖ! Припев звучит задом наперёд — назовите песню или исполнителя."
+    ),
+    ("audio_clip", "audio_fast"): (
+        "⚡ Припев ускорен в 1.5 раза — угадайте хит или исполнителя!"
+    ),
+    ("audio_clip", "audio_slow"): (
+        "🐢 Замедленный припев с низким басом — угадайте этот трек!"
+    ),
+    ("audio_clip", "normal"): (
+        "🎵 Угадайте песню или исполнителя по фрагменту припева!"
+    ),
+    ("muted_video", "video_bw"): (
+        "🎬 Чёрно-белый фрагмент клипа без звука — назовите песню или артиста!"
+    ),
+    ("muted_video", "normal"): (
+        "🔇 Фрагмент клипа без звука — угадайте песню или исполнителя!"
+    ),
+}
+
+
+def _clean_media_prompt(question: QuestionItem) -> None:
+    """Replace noisy LLM media text with an accurate studio prompt, preserving facts in comment."""
+    if question.media_kind not in ("audio_clip", "muted_video"):
+        return
+
+    studio_prompt = _MEDIA_STUDIO_PROMPTS.get(
+        (question.media_kind, question.media_effect)
+    ) or _MEDIA_STUDIO_PROMPTS.get((question.media_kind, "normal"))
+    if not studio_prompt:
+        return
+
+    old_text = (question.question_text or "").strip()
+    existing_comment = (question.comment or "").strip()
+    if old_text and old_text != studio_prompt:
+        if not existing_comment:
+            question.comment = old_text
+        elif len(existing_comment) < 80 and old_text not in existing_comment:
+            question.comment = f"{existing_comment} ({old_text})"
+
+    question.question_text = studio_prompt
+
+
 def _apply_graceful_degradation(question: QuestionItem) -> None:
     question.media_token = None
     question.media_kind = "none"
@@ -562,3 +606,4 @@ async def resolve_question_media(question: QuestionItem) -> None:
     token = secrets.token_urlsafe(16)
     MEDIA_CACHE.put(token, data, content_type)
     question.media_token = token
+    _clean_media_prompt(question)

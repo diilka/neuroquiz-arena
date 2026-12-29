@@ -353,6 +353,47 @@ export function HostControlBar({ snapshot, onAction }: HostControlBarProps) {
                 />
               </div>
             </div>
+
+            {/* Turn Mode Switcher */}
+            <div>
+              <div className="mb-1.5 text-[11px] font-bold text-slate-300 uppercase">
+                Очерёдность выбора вопросов
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {[
+                  {
+                    mode: "by_turns" as const,
+                    label: "🔄 По очереди команд (честный круг)",
+                  },
+                  {
+                    mode: "classic" as const,
+                    label: "🏆 Классика ТВ (выбирает угадавший)",
+                  },
+                ].map((opt) => {
+                  const active =
+                    (snapshot.settings.turn_mode ?? "by_turns") === opt.mode;
+                  return (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      onClick={() =>
+                        onAction({
+                          type: "update_settings",
+                          settings: { turn_mode: opt.mode },
+                        })
+                      }
+                      className={`min-h-[36px] cursor-pointer rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold transition ${
+                        active
+                          ? "border-amber-400 bg-amber-400 text-slate-950"
+                          : "border-blue-400/25 bg-[#0c1e4f] text-slate-200 hover:border-amber-400/50"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
