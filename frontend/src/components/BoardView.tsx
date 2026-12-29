@@ -35,193 +35,164 @@ export function BoardView() {
   const suggestedSet = new Set(selectingTeam?.suggested_cells ?? []);
 
   // ---------------------------------------------------------------------------
-  // ROUND_INTRO: Cinematic Round Splash with Fanned-Out Themes
+  // ROUND_INTRO: Fast, Energetic Royal Electric TV Studio Splash
   // ---------------------------------------------------------------------------
   if (snapshot.phase === "ROUND_INTRO") {
     return (
-      <div className="relative flex min-h-[70dvh] w-full flex-col items-center justify-center overflow-hidden px-4 py-8">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute top-1/2 left-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600/20 blur-[130px]" />
-          <div className="absolute top-1/3 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-amber-400/15 blur-[100px]" />
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.85, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 200, damping: 20 }}
-          className="relative z-10 mb-8 text-center"
-        >
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/15 px-4 py-1.5 text-xs font-black tracking-[0.25em] text-amber-300 uppercase">
-            <Tv className="h-4 w-4" />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.98 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.12, ease: "easeOut" }}
+        className="tv-gpu relative flex min-h-[70dvh] w-full flex-col items-center justify-center overflow-hidden px-4 py-8"
+      >
+        <div className="relative z-10 mb-8 text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-[#0b1d4d] px-5 py-2 text-sm font-black tracking-[0.22em] text-amber-300 uppercase shadow-[0_0_24px_rgba(251,191,36,0.25)]">
+            <Tv className="h-4 w-4 text-sky-400" />
             {snapshot.pack_title || "Своя Игра"}
           </div>
-          <h1 className="bg-gradient-to-b from-amber-100 via-amber-400 to-yellow-600 bg-clip-text text-5xl font-black tracking-tight text-transparent drop-shadow-2xl sm:text-7xl">
+          <h1 className="bg-gradient-to-b from-yellow-200 via-amber-400 to-amber-500 bg-clip-text text-6xl font-black tracking-tight text-transparent drop-shadow-[0_4px_18px_rgba(251,191,36,0.35)] sm:text-8xl">
             РАУНД {snapshot.round_number}
           </h1>
-        </motion.div>
-
-        <div className="relative z-10 grid w-full max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {snapshot.board.map((theme, idx) => {
-            const centerOffset = idx - (snapshot.board.length - 1) / 2;
-            return (
-              <motion.div
-                key={theme.title}
-                initial={{
-                  opacity: 0,
-                  y: 40,
-                  rotate: centerOffset * 6,
-                  scale: 0.88,
-                }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                  rotate: 0,
-                  scale: 1,
-                }}
-                transition={{
-                  type: "spring",
-                  stiffness: 210,
-                  damping: 20,
-                  delay: 0.12 + idx * 0.09,
-                }}
-                className="flex min-h-[96px] flex-col items-center justify-center rounded-2xl border border-amber-400/35 bg-gradient-to-b from-blue-900/75 to-slate-950/90 p-4 text-center shadow-xl shadow-blue-950/70 backdrop-blur-xl"
-              >
-                <span className="mb-1 text-[10px] font-bold tracking-widest text-amber-400/80 uppercase">
-                  Тема {idx + 1}
-                </span>
-                <span className="text-sm font-black text-white">
-                  {theme.title}
-                </span>
-              </motion.div>
-            );
-          })}
         </div>
-      </div>
+
+        <div className="relative z-10 grid w-full max-w-6xl grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+          {snapshot.board.map((theme, idx) => (
+            <div
+              key={theme.title}
+              className="flex min-h-[116px] flex-col items-center justify-center rounded-2xl border-2 border-amber-400/50 bg-gradient-to-b from-[#14327d] via-[#0b1d4d] to-[#06102e] p-5 text-center shadow-[0_8px_28px_rgba(4,9,26,0.85)]"
+            >
+              <span className="mb-1.5 text-xs font-black tracking-[0.2em] text-sky-400 uppercase">
+                Тема {idx + 1}
+              </span>
+              <span className="text-lg font-black leading-snug text-white sm:text-xl">
+                {theme.title}
+              </span>
+            </div>
+          ))}
+        </div>
+      </motion.div>
     );
   }
 
   // ---------------------------------------------------------------------------
-  // BOARD_SELECT: Adaptive Studio Board
+  // BOARD_SELECT: Widescreen Royal Electric Studio Board
   // ---------------------------------------------------------------------------
   const handleCellClick = (cellId: string, played: boolean) => {
     if (played) return;
     if (canOpenCell) {
       setOpeningCellId(cellId);
       sendAction({ type: "select_cell", cell_id: cellId });
-      window.setTimeout(() => setOpeningCellId(null), 500);
+      window.setTimeout(() => setOpeningCellId(null), 250);
     } else if (canSuggestCell) {
       sendAction({ type: "suggest_cell", cell_id: cellId });
     }
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 px-2 py-3 sm:px-6 sm:py-5">
-      {/* Selecting Team Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-slate-900/75 px-4 py-3 shadow-lg backdrop-blur-xl">
-        <div className="flex items-center gap-2.5">
-          <span className="rounded-lg bg-blue-500/20 px-2.5 py-1 text-xs font-black tracking-wider text-blue-200 uppercase">
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.12, ease: "easeOut" }}
+      className="tv-gpu mx-auto w-full max-w-7xl space-y-4 px-2 py-3 sm:px-6 sm:py-5"
+    >
+      {/* Selecting Team Studio Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-400/35 bg-gradient-to-r from-[#0b1d4d] via-[#0e2561] to-[#081538] px-5 py-3.5 shadow-[0_6px_24px_rgba(4,9,26,0.7)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="rounded-xl border border-sky-400/40 bg-[#14327d] px-3 py-1.5 text-xs font-black tracking-wider text-sky-300 uppercase sm:text-sm">
             Раунд {snapshot.round_number}
           </span>
           {selectingTeam ? (
-            <div className="flex items-center gap-2 text-sm font-bold text-white">
-              <span className="text-slate-400">Выбирает:</span>
+            <div className="flex items-center gap-2.5 text-sm font-bold text-white sm:text-base">
+              <span className="text-blue-200/80">Выбирает:</span>
               <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1 text-sm font-black shadow-sm"
                 style={{
                   borderColor: selectingTeam.color,
-                  backgroundColor: `${selectingTeam.color}25`,
+                  backgroundColor: `${selectingTeam.color}30`,
                   color: "#fff",
                 }}
               >
-                <Crown className="h-3.5 w-3.5 text-amber-400" />
+                <Crown className="h-4 w-4 text-amber-300" />
                 {selectingTeam.name}
               </span>
             </div>
           ) : (
-            <span className="text-sm font-semibold text-slate-300">
+            <span className="text-sm font-bold text-blue-100 sm:text-base">
               Выбор вопроса
             </span>
           )}
         </div>
 
-        <div className="text-xs font-semibold">
+        <div className="text-sm font-bold">
           {canOpenCell ? (
             <span className="inline-flex items-center gap-1.5 text-amber-300">
               <Sparkles className="h-4 w-4" />
               Ваш ход — откройте ячейку!
             </span>
           ) : canSuggestCell ? (
-            <span className="inline-flex items-center gap-1.5 text-cyan-300">
+            <span className="inline-flex items-center gap-1.5 text-sky-300">
               <Hand className="h-4 w-4" />
               Нажмите на ячейку, чтобы посоветовать капитану
             </span>
           ) : (
-            <span className="text-slate-400">
+            <span className="text-blue-200/75">
               Ожидаем выбора команды...
             </span>
           )}
         </div>
       </div>
 
-      {/* Desktop Studio Grid (md+) */}
-      <div className="hidden space-y-2.5 md:block">
-        {snapshot.board.map((theme, themeIdx) => (
-          <motion.div
+      {/* Desktop Widescreen Studio Grid (md+) */}
+      <div className="hidden space-y-3 md:block">
+        {snapshot.board.map((theme) => (
+          <div
             key={theme.title}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: themeIdx * 0.04 }}
-            className="grid grid-cols-12 gap-2.5"
+            className="grid min-h-[84px] grid-cols-12 gap-3 lg:min-h-[98px]"
           >
-            <div className="col-span-4 flex items-center rounded-2xl border border-blue-400/25 bg-gradient-to-r from-blue-950/90 to-slate-900/90 px-5 py-3 shadow-inner backdrop-blur-xl">
-              <span className="text-base font-black tracking-tight text-blue-50 lg:text-lg">
+            <div className="col-span-4 flex items-center rounded-2xl border-2 border-sky-400/35 bg-gradient-to-r from-[#14327d] via-[#0e2561] to-[#0b1d4d] px-6 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_18px_rgba(4,9,26,0.65)]">
+              <span className="text-lg font-extrabold leading-tight tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] lg:text-2xl">
                 {theme.title}
               </span>
             </div>
 
-            <div className="col-span-8 grid grid-cols-5 gap-2.5">
+            <div className="col-span-8 grid grid-cols-5 gap-3">
               {theme.cells.map((cell) => {
                 const isSuggested = suggestedSet.has(cell.cell_id);
                 const isOpening = openingCellId === cell.cell_id;
                 const interactive = !cell.played && (canOpenCell || canSuggestCell);
 
                 return (
-                  <motion.button
+                  <button
                     key={cell.cell_id}
                     type="button"
                     disabled={cell.played || !interactive}
-                    whileHover={interactive ? { scale: 1.04, y: -2 } : undefined}
-                    whileTap={interactive ? { scale: 0.96 } : undefined}
-                    animate={
-                      isOpening
-                        ? { scale: [1, 1.12, 0.95], opacity: [1, 1, 0.7] }
-                        : undefined
-                    }
                     onClick={() => handleCellClick(cell.cell_id, cell.played)}
-                    className={`relative flex min-h-[68px] flex-col items-center justify-center rounded-2xl border transition ${
+                    className={`relative flex min-h-[84px] flex-col items-center justify-center rounded-2xl border-2 transition-transform duration-75 lg:min-h-[98px] ${
                       cell.played
-                        ? "cursor-default border-white/5 bg-slate-950/35 text-slate-700"
-                        : interactive
-                          ? "cursor-pointer border-amber-400/45 bg-gradient-to-b from-blue-900/80 via-indigo-950/90 to-slate-950 text-amber-300 shadow-lg shadow-blue-950/60 hover:border-amber-300 hover:shadow-amber-500/20"
-                          : "cursor-default border-blue-400/25 bg-gradient-to-b from-blue-950/70 to-slate-950/85 text-amber-300/90"
+                        ? "cursor-default border-blue-950/50 bg-[#040a1c]/65 text-blue-950/30"
+                        : isOpening
+                          ? "scale-95 border-yellow-300 bg-gradient-to-b from-[#1a43a8] to-[#0d2259] text-yellow-200 shadow-[0_0_24px_rgba(253,224,71,0.45)]"
+                          : interactive
+                            ? "cursor-pointer border-amber-400/65 bg-gradient-to-b from-[#0f296b] to-[#081740] text-amber-300 shadow-[0_6px_20px_rgba(4,9,26,0.75)] hover:-translate-y-0.5 hover:border-yellow-300 hover:from-[#163994] hover:to-[#0c2059] hover:shadow-[0_0_22px_rgba(251,191,36,0.3)] active:scale-[0.98]"
+                            : "cursor-default border-amber-400/35 bg-gradient-to-b from-[#0f296b] to-[#081740] text-amber-300/95 shadow-[0_4px_14px_rgba(4,9,26,0.65)]"
                     }`}
                   >
                     {!cell.played && (
-                      <span className="text-xl font-black tracking-tight tabular-nums lg:text-2xl">
+                      <span className="text-2xl font-black tracking-tight tabular-nums text-amber-300 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)] sm:text-3xl lg:text-4xl">
                         {cell.price}
                       </span>
                     )}
 
                     {!cell.played && isSuggested && (
-                      <span className="mt-0.5 rounded-full border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                      <span className="mt-1 rounded-full border border-sky-300/70 bg-sky-400/25 px-2.5 py-0.5 text-[11px] font-black text-sky-200">
                         Совет команды
                       </span>
                     )}
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
-          </motion.div>
+          </div>
         ))}
       </div>
 
@@ -230,52 +201,51 @@ export function BoardView() {
         {snapshot.board.map((theme) => (
           <div
             key={theme.title}
-            className="rounded-2xl border border-blue-400/25 bg-slate-900/80 p-3 shadow-lg backdrop-blur-xl"
+            className="rounded-2xl border border-sky-400/35 bg-gradient-to-b from-[#0e245c] to-[#061130] p-3.5 shadow-lg"
           >
-            <h3 className="mb-2.5 text-sm font-black text-blue-50">
+            <h3 className="mb-3 text-base font-extrabold tracking-tight text-white">
               {theme.title}
             </h3>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-5 gap-2">
               {theme.cells.map((cell) => {
                 const isSuggested = suggestedSet.has(cell.cell_id);
                 const interactive = !cell.played && (canOpenCell || canSuggestCell);
 
                 return (
-                  <motion.button
+                  <button
                     key={cell.cell_id}
                     type="button"
                     disabled={cell.played || !interactive}
-                    whileTap={interactive ? { scale: 0.94 } : undefined}
                     onClick={() => handleCellClick(cell.cell_id, cell.played)}
-                    className={`relative flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-1 text-center transition ${
+                    className={`relative flex min-h-[54px] flex-col items-center justify-center rounded-xl border-2 px-1 text-center transition-transform duration-75 ${
                       cell.played
-                        ? "border-white/5 bg-slate-950/40 text-slate-700"
+                        ? "border-blue-950/40 bg-[#040a1c]/60 text-blue-900/40"
                         : isSuggested
-                          ? "border-cyan-400 bg-cyan-500/20 text-amber-200 shadow-md shadow-cyan-500/20"
+                          ? "border-sky-300 bg-sky-500/25 text-amber-300 shadow-[0_0_14px_rgba(56,189,248,0.3)] active:scale-[0.97]"
                           : interactive
-                            ? "cursor-pointer border-amber-400/50 bg-gradient-to-b from-blue-900/85 to-slate-950 text-amber-300"
-                            : "border-blue-400/25 bg-slate-950/80 text-amber-300/85"
+                            ? "cursor-pointer border-amber-400/65 bg-gradient-to-b from-[#0f296b] to-[#081740] text-amber-300 active:scale-[0.97]"
+                            : "border-amber-400/35 bg-gradient-to-b from-[#0f296b] to-[#081740] text-amber-300/90"
                     }`}
                   >
                     {!cell.played ? (
                       <>
-                        <span className="text-xs font-black tabular-nums">
+                        <span className="text-base font-black tabular-nums text-amber-300">
                           {cell.price}
                         </span>
                         {isSuggested && (
-                          <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-cyan-400" />
+                          <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-sky-300" />
                         )}
                       </>
                     ) : (
-                      <span className="text-xs">—</span>
+                      <span className="text-xs font-bold">—</span>
                     )}
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
           </div>
         ))}
       </div>
-    </div>
+    </motion.div>
   );
 }

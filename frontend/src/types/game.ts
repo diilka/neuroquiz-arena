@@ -134,6 +134,7 @@ export interface RoomSettings {
   reading_wpm: number;
   buzz_window_sec: number;
   answer_time_sec: number;
+  reveal_time_sec: number;
   allow_appeals: boolean;
 }
 

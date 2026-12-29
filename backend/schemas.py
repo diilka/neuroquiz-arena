@@ -149,9 +149,10 @@ class RoomSettings(BaseModel):
     host_mode: HostMode = "ai"
     falsestart_mode: FalsestartMode = "balanced"
     buzzer_mode: BuzzerMode = "any_member"
-    reading_wpm: int = 190
-    buzz_window_sec: int = 6
-    answer_time_sec: int = 15
+    reading_wpm: int = 105
+    buzz_window_sec: int = 8
+    answer_time_sec: int = 25
+    reveal_time_sec: int = 8
     allow_appeals: bool = True
 
 

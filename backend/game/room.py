@@ -995,10 +995,10 @@ class GameRoom:
     # ------------------------------------------------------------------
 
     async def _ticker_loop(self) -> None:
-        """Background 200ms loop driving word reveal, timers, and final reveals."""
+        """Background 120ms loop driving word reveal, timers, and final reveals."""
         try:
             while True:
-                await asyncio.sleep(0.2)
+                await asyncio.sleep(0.12)
                 async with self._lock:
                     if self.paused:
                         continue
@@ -1011,15 +1011,14 @@ class GameRoom:
                     ):
                         aq = self.active_question
                         elapsed = max(0.0, now - aq.question_started_at)
-                        wps = max(1.0, self.settings.reading_wpm / 60.0)
+                        wps = max(0.8, self.settings.reading_wpm / 60.0)
                         target_words = min(
                             aq.total_words, int(elapsed * wps) + 1
                         )
                         if target_words > aq.revealed_words:
                             aq.revealed_words = target_words
-                            if target_words - self._last_word_count_sent >= 2 or target_words == aq.total_words:
-                                self._last_word_count_sent = target_words
-                                await self.broadcast_snapshot()
+                            self._last_word_count_sent = target_words
+                            await self.broadcast_snapshot()
 
                     # Step-by-step reveal in FINAL_REVEAL (every 4.5 sec)
                     if (
@@ -1092,8 +1091,8 @@ class GameRoom:
         if self.phase == "BUZZ_WINDOW":
             # Nobody buzzed in time
             if self.active_question:
-                self.active_question.verdict_reason = "Время на нажатие кнопки вышло."
-            await self._enter_question_reveal(duration=5.0)
+                self.active_question.verdict_reason = "Время вышло — никто не нажал кнопку."
+            await self._enter_question_reveal()
             return
 
         if self.phase in ("TEAM_ANSWER_INPUT", "SOLO_ANSWER_INPUT"):
@@ -1168,7 +1167,15 @@ class GameRoom:
             if action_type == "update_settings":
                 if not is_host:
                     return
-                raw = action.get("settings") or {}
+                raw = dict(action.get("settings") or {})
+                if "reading_wpm" in raw:
+                    raw["reading_wpm"] = max(50, min(600, int(raw["reading_wpm"])))
+                if "buzz_window_sec" in raw:
+                    raw["buzz_window_sec"] = max(3, min(30, int(raw["buzz_window_sec"])))
+                if "answer_time_sec" in raw:
+                    raw["answer_time_sec"] = max(5, min(90, int(raw["answer_time_sec"])))
+                if "reveal_time_sec" in raw:
+                    raw["reveal_time_sec"] = max(3, min(25, int(raw["reveal_time_sec"])))
                 updated = self.settings.model_copy(update=raw)
                 old_mode = self.settings.host_mode
                 self.settings = updated
@@ -1390,7 +1397,7 @@ class GameRoom:
                     else "Неверный ответ (решение ведущего)."
                 )
                 if self.active_question and self.active_question.question.type == "for_all":
-                    await self._enter_question_reveal(duration=6.0)
+                    await self._enter_question_reveal()
                 else:
                     await self._apply_verdict(is_correct, reason)
                 return
@@ -1469,7 +1476,7 @@ class GameRoom:
             if action_type == "host_skip_question" and is_host:
                 if self.active_question:
                     self.active_question.verdict_reason = "Вопрос пропущен ведущим."
-                    await self._enter_question_reveal(duration=4.0)
+                    await self._enter_question_reveal()
                 return
 
             if action_type == "host_override_score" and is_host:
@@ -1569,8 +1576,8 @@ class GameRoom:
             p.falsestart_locked = False
 
         words = q.question_text.split()
-        wps = max(1.0, self.settings.reading_wpm / 60.0)
-        word_duration = max(2.5, len(words) / wps)
+        wps = max(0.8, self.settings.reading_wpm / 60.0)
+        word_duration = max(3.8, (len(words) / wps) + 1.6)
         if q.media_kind in ("audio_clip", "muted_video"):
             reading_dur = max(word_duration, float(q.clip_duration_sec))
         else:
@@ -1606,7 +1613,7 @@ class GameRoom:
             )
             await self.broadcast_sfx("secret_bonus")
             await self.broadcast_toast(f"Секрет-подарок: +{q.price} очков!", "success")
-            await self._enter_question_reveal(duration=4.0)
+            await self._enter_question_reveal()
             return
 
         if q.type in ("cat_in_bag", "secret_public"):
@@ -1756,11 +1763,21 @@ class GameRoom:
     async def _start_reading_phase(self) -> None:
         if not self.active_question:
             return
+        aq = self.active_question
         now = time.time()
         self.phase = "QUESTION_READING"
-        self.active_question.question_started_at = now
-        self.active_question.revealed_words = 1 if self.active_question.total_words > 0 else 0
-        self.phase_ends_at = now + self.active_question.reading_duration_sec
+        aq.question_started_at = now
+        if self.settings.reading_wpm >= 500:
+            aq.revealed_words = aq.total_words
+            self._last_word_count_sent = aq.total_words
+            if aq.question.media_kind in ("audio_clip", "muted_video"):
+                aq.reading_duration_sec = max(3.5, float(aq.question.clip_duration_sec))
+            else:
+                aq.reading_duration_sec = 3.5
+        else:
+            aq.revealed_words = 1 if aq.total_words > 0 else 0
+            self._last_word_count_sent = aq.revealed_words
+        self.phase_ends_at = now + aq.reading_duration_sec
         await self.broadcast_snapshot()
 
     async def _finish_reading_phase(self) -> None:
@@ -1773,11 +1790,11 @@ class GameRoom:
 
         if qtype in ("stake_self", "cat_in_bag", "secret_public", "auction"):
             self.phase = "SOLO_ANSWER_INPUT"
-            self.phase_ends_at = now + 20.0
+            self.phase_ends_at = now + float(max(10, self.settings.answer_time_sec))
             await self.broadcast_snapshot()
         elif qtype == "for_all":
             self.phase = "FOR_ALL_INPUT"
-            self.phase_ends_at = now + 22.0
+            self.phase_ends_at = now + float(max(15, self.settings.answer_time_sec))
             await self.broadcast_snapshot()
         else:
             self.phase = "BUZZ_WINDOW"
@@ -1820,7 +1837,7 @@ class GameRoom:
         self.active_question.revealed_words = self.active_question.total_words
         player.fast_buzzes += 1
         self.phase = "TEAM_ANSWER_INPUT"
-        self.phase_ends_at = now + float(self.settings.answer_time_sec)
+        self.phase_ends_at = now + float(max(5, self.settings.answer_time_sec))
         await self.broadcast_sfx("buzz_win")
         await self.broadcast_snapshot()
 
@@ -1907,7 +1924,7 @@ class GameRoom:
             aq.verdict_reason = reason
             aq.can_appeal = False
             await self.broadcast_sfx("correct")
-            await self._enter_question_reveal(duration=6.0)
+            await self._enter_question_reveal()
         else:
             if team:
                 delta = 0 if aq.question.type == "no_risk" else aq.price
@@ -1933,7 +1950,7 @@ class GameRoom:
                     await self.broadcast_snapshot()
                     return
 
-            await self._enter_question_reveal(duration=6.0)
+            await self._enter_question_reveal()
 
     async def _resolve_for_all(self) -> None:
         if not self.active_question:
@@ -1977,7 +1994,7 @@ class GameRoom:
 
         aq.verdict_reason = " | ".join(summary_lines)
         aq.last_verdict = "correct" if any(ok for _, _, ok, _ in results) else "incorrect"
-        await self._enter_question_reveal(duration=6.0)
+        await self._enter_question_reveal()
 
     async def _handle_appeal(self, player: PlayerInternal) -> None:
         if (
@@ -2028,11 +2045,20 @@ class GameRoom:
             await self.broadcast_toast("Апелляция отклонена.", "info")
         await self.broadcast_snapshot()
 
-    async def _enter_question_reveal(self, duration: float = 6.0) -> None:
+    async def _enter_question_reveal(self, duration: float | None = None) -> None:
         self.phase = "QUESTION_REVEAL"
-        self.phase_ends_at = time.time() + duration
+        effective_duration = (
+            duration
+            if duration is not None
+            else float(max(4, self.settings.reveal_time_sec))
+        )
+        self.phase_ends_at = time.time() + effective_duration
         if self.active_question:
             self.active_question.revealed_words = self.active_question.total_words
+            if not self.active_question.verdict_reason:
+                self.active_question.verdict_reason = (
+                    "Никто не угадал — смотрим правильный ответ!"
+                )
         await self.broadcast_snapshot()
 
     async def _advance_after_question(self) -> None:
