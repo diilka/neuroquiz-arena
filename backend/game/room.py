@@ -560,6 +560,19 @@ class GameRoom:
         non_empty = [t for t in self.teams.values() if self.get_team_members(t.team_id)]
         return non_empty if non_empty else list(self.teams.values())
 
+    def _rotate_selecting_team(self) -> None:
+        """Advance selecting_team_id to the next active team in round-robin order."""
+        teams = self._active_teams()
+        if not teams:
+            self.selecting_team_id = None
+            return
+        team_ids = [t.team_id for t in teams]
+        if self.selecting_team_id in team_ids:
+            idx = team_ids.index(self.selecting_team_id)
+            self.selecting_team_id = team_ids[(idx + 1) % len(team_ids)]
+        else:
+            self.selecting_team_id = team_ids[0]
+
     def _get_effective_ai_key(self) -> SecretKey | None:
         """Return BYOK key if present, else server secret if available."""
         if self.byok_key:
@@ -617,6 +630,7 @@ class GameRoom:
         if self.active_question is not None:
             aq = self.active_question
             is_reveal = self.phase == "QUESTION_REVEAL"
+            visible_text = aq.question.question_text
             if is_reveal or self.phase in (
                 "BUZZ_WINDOW",
                 "TEAM_ANSWER_INPUT",
@@ -624,11 +638,9 @@ class GameRoom:
                 "FOR_ALL_INPUT",
                 "JUDGEMENT",
             ):
-                visible_text = aq.question.question_text
                 revealed_words = aq.total_words
             else:
                 revealed_words = min(aq.revealed_words, aq.total_words)
-                visible_text = " ".join(aq.words[:revealed_words])
 
             aq_pub = ActiveQuestionPublic(
                 cell_id=aq.cell_id,
@@ -642,6 +654,7 @@ class GameRoom:
                 clip_duration_sec=aq.question.clip_duration_sec,
                 unmute_media=is_reveal,
                 visible_text=visible_text,
+                reading_duration_sec=aq.reading_duration_sec,
                 total_words=aq.total_words,
                 revealed_words=revealed_words,
                 answering_team_id=aq.answering_team_id,
@@ -1003,22 +1016,6 @@ class GameRoom:
                     if self.paused:
                         continue
                     now = time.time()
-
-                    # Progressive word reveal during QUESTION_READING
-                    if (
-                        self.phase == "QUESTION_READING"
-                        and self.active_question is not None
-                    ):
-                        aq = self.active_question
-                        elapsed = max(0.0, now - aq.question_started_at)
-                        wps = max(0.8, self.settings.reading_wpm / 60.0)
-                        target_words = min(
-                            aq.total_words, int(elapsed * wps) + 1
-                        )
-                        if target_words > aq.revealed_words:
-                            aq.revealed_words = target_words
-                            self._last_word_count_sent = target_words
-                            await self.broadcast_snapshot()
 
                     # Step-by-step reveal in FINAL_REVEAL (every 4.5 sec)
                     if (
@@ -1635,7 +1632,7 @@ class GameRoom:
             opener = self.selecting_team_id or self._active_teams()[0].team_id
             opponents_can_outbid = [
                 t for t in self._active_teams()
-                if t.team_id != opener and t.score > q.price
+                if t.team_id != opener and max(t.score, 500 * mult) > q.price
             ]
             if not opponents_can_outbid:
                 # Opponents have <= nominal score -> opener plays for nominal
@@ -1644,7 +1641,11 @@ class GameRoom:
                 await self._start_reading_phase()
                 return
 
-            eligible = [t.team_id for t in self._active_teams() if t.score >= q.price or t.team_id == opener]
+            eligible = [
+                t.team_id
+                for t in self._active_teams()
+                if max(t.score, 500 * mult) >= q.price or t.team_id == opener
+            ]
             next_turn = next((tid for tid in eligible if tid != opener), opener)
             self.auction = AuctionInternal(
                 current_bid=q.price,
@@ -1705,11 +1706,14 @@ class GameRoom:
         if not self.auction:
             return
         team = self.teams[team_id]
-        bid = max(0, team.score) if is_all_in else amount
+        rnd = self._current_round()
+        mult = rnd.multiplier if rnd else 1
+        max_bid = max(team.score, 500 * mult)
+        bid = max_bid if is_all_in else amount
         if bid < self.auction.min_next_bid and not is_all_in:
             return
-        if bid > team.score and team.score > 0:
-            bid = team.score
+        if bid > max_bid:
+            bid = max_bid
             is_all_in = True
 
         self.auction.current_bid = bid
@@ -1915,7 +1919,8 @@ class GameRoom:
         if is_correct:
             if team:
                 team.score += aq.price
-                self.selecting_team_id = team.team_id
+                if self.settings.turn_mode == "classic":
+                    self.selecting_team_id = team.team_id
             if aq.answering_player_id:
                 p = self.get_player_by_id(aq.answering_player_id)
                 if p:
@@ -2035,7 +2040,8 @@ class GameRoom:
             if team:
                 refund = 0 if aq.question.type == "no_risk" else aq.price
                 team.score += refund + aq.price
-                self.selecting_team_id = team.team_id
+                if self.settings.turn_mode == "classic":
+                    self.selecting_team_id = team.team_id
             aq.last_verdict = "correct"
             aq.verdict_reason = f"Апелляция удовлетворена: {reason}"
             await self.broadcast_sfx("correct")
@@ -2062,9 +2068,14 @@ class GameRoom:
         await self.broadcast_snapshot()
 
     async def _advance_after_question(self) -> None:
+        was_correct = bool(
+            self.active_question and self.active_question.last_verdict == "correct"
+        )
         self.active_question = None
         rnd = self._current_round()
         if rnd and any(not q.played for theme in rnd.themes for q in theme.questions):
+            if self.settings.turn_mode == "by_turns" or not was_correct:
+                self._rotate_selecting_team()
             self.phase = "BOARD_SELECT"
             self.phase_ends_at = None
             await self.broadcast_snapshot()

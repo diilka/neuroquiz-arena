@@ -263,21 +263,89 @@ export class SigameTrackProcessor {
     return decoded;
   }
 
+  private findBestChorusSlice(
+    buffer: AudioBuffer,
+    sliceSec: number,
+  ): { startSec: number; endSec: number } {
+    const duration = buffer.duration;
+    if (duration <= sliceSec + 2) {
+      return { startSec: 0, endSec: duration };
+    }
+
+    const sampleRate = buffer.sampleRate;
+    const channelData = buffer.getChannelData(0);
+    const stepSec = 0.5;
+    const stepSamples = Math.max(1, Math.floor(stepSec * sampleRate));
+
+    const startBound = Math.min(4.0, duration * 0.18);
+    const endBound = Math.max(sliceSec, duration - 1.5);
+    const maxStart = Math.max(startBound, endBound - sliceSec);
+
+    const startBlock = Math.floor(startBound / stepSec);
+    const maxStartBlock = Math.floor(maxStart / stepSec);
+    const windowBlocks = Math.max(1, Math.round(sliceSec / stepSec));
+    const totalBlocks = Math.ceil(channelData.length / stepSamples);
+
+    const blockEnergies = new Float64Array(totalBlocks);
+    for (let b = startBlock; b < totalBlocks; b += 1) {
+      const from = b * stepSamples;
+      const to = Math.min(channelData.length, from + stepSamples);
+      let sumSq = 0;
+      for (let i = from; i < to; i += 1) {
+        const s = channelData[i];
+        sumSq += s * s;
+      }
+      blockEnergies[b] = sumSq;
+    }
+
+    let bestStartSec = startBound;
+    let bestRms = -1;
+
+    for (let b = startBlock; b <= maxStartBlock; b += 1) {
+      const endBlock = Math.min(totalBlocks, b + windowBlocks);
+      let windowSumSq = 0;
+      for (let k = b; k < endBlock; k += 1) {
+        windowSumSq += blockEnergies[k];
+      }
+      const sampleCount = Math.max(
+        1,
+        Math.min(channelData.length, endBlock * stepSamples) - b * stepSamples,
+      );
+      const rms = windowSumSq / sampleCount;
+      if (rms > bestRms) {
+        bestRms = rms;
+        bestStartSec = b * stepSec;
+      }
+    }
+
+    const clampedStart = Math.max(0, Math.min(bestStartSec, duration - 1));
+    const clampedEnd = Math.min(duration, clampedStart + sliceSec);
+    return { startSec: clampedStart, endSec: clampedEnd };
+  }
+
   private createReversedClipBuffer(
     ctx: AudioContext,
     sourceBuffer: AudioBuffer,
-    clipDurationSec: number,
+    startSec: number,
+    endSec: number,
   ): AudioBuffer {
     const sampleRate = sourceBuffer.sampleRate;
-    const maxSamples = Math.min(
-      sourceBuffer.length,
-      Math.max(1, Math.floor(clipDurationSec * sampleRate)),
+    const startSample = Math.max(
+      0,
+      Math.min(sourceBuffer.length - 1, Math.floor(startSec * sampleRate)),
     );
+    const endSample = Math.max(
+      startSample + 1,
+      Math.min(sourceBuffer.length, Math.floor(endSec * sampleRate)),
+    );
+    const sliceSamples = endSample - startSample;
     const channels = sourceBuffer.numberOfChannels;
-    const reversed = ctx.createBuffer(channels, maxSamples, sampleRate);
+    const reversed = ctx.createBuffer(channels, sliceSamples, sampleRate);
 
     for (let ch = 0; ch < channels; ch += 1) {
-      const srcSlice = sourceBuffer.getChannelData(ch).slice(0, maxSamples);
+      const srcSlice = sourceBuffer
+        .getChannelData(ch)
+        .slice(startSample, endSample);
       srcSlice.reverse();
       reversed.copyToChannel(srcSlice, ch);
     }
@@ -302,21 +370,37 @@ export class SigameTrackProcessor {
 
     const { effect, clipDurationSec, unmuteOriginal, onEnded } = options;
 
+    const baseClipSec = Math.max(2, clipDurationSec || 10);
+    const chorus = this.findBestChorusSlice(rawBuffer, baseClipSec);
+
     let bufferToPlay = rawBuffer;
     let playbackRate = 1.0;
-    const baseClipSec = Math.max(2, clipDurationSec || 10);
+    let bufferOffset = chorus.startSec;
+    let bufferDuration = Math.max(1, chorus.endSec - chorus.startSec);
 
-    if (!unmuteOriginal && effect === "audio_reversed") {
-      bufferToPlay = this.createReversedClipBuffer(ctx, rawBuffer, baseClipSec);
-    } else if (!unmuteOriginal && effect === "audio_fast") {
-      playbackRate = 1.55;
-    } else if (!unmuteOriginal && effect === "audio_slow") {
+    if (unmuteOriginal) {
+      playbackRate = 1.0;
+      bufferOffset = chorus.startSec;
+      bufferDuration = Math.max(
+        1,
+        Math.min(rawBuffer.duration, chorus.startSec + 16) - chorus.startSec,
+      );
+    } else if (effect === "audio_reversed") {
+      bufferToPlay = this.createReversedClipBuffer(
+        ctx,
+        rawBuffer,
+        chorus.startSec,
+        chorus.endSec,
+      );
+      bufferOffset = 0;
+      bufferDuration = bufferToPlay.duration;
+    } else if (effect === "audio_fast") {
+      playbackRate = 1.5;
+    } else if (effect === "audio_slow") {
       playbackRate = 0.68;
     }
 
-    const maxPlaySec = unmuteOriginal
-      ? Math.min(20, bufferToPlay.duration)
-      : Math.min(baseClipSec, bufferToPlay.duration / playbackRate);
+    const maxPlaySec = bufferDuration / playbackRate;
 
     const source = ctx.createBufferSource();
     source.buffer = bufferToPlay;
@@ -348,11 +432,6 @@ export class SigameTrackProcessor {
         onEnded?.();
       }
     };
-
-    const bufferOffset = 0;
-    const bufferDuration = unmuteOriginal
-      ? Math.min(20, bufferToPlay.duration)
-      : Math.min(bufferToPlay.duration, baseClipSec * playbackRate);
 
     source.start(0, bufferOffset, bufferDuration);
   }

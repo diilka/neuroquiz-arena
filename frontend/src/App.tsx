@@ -245,10 +245,10 @@ export function App() {
           <LobbyView />
         </div>
       ) : (
-        <div className="flex min-h-[100dvh] flex-col">
+        <div className="flex min-h-[100dvh] flex-col lg:h-[100dvh] lg:overflow-hidden">
           {/* Compact Top Studio Header */}
-          <header className="sticky top-0 z-30 border-b border-amber-400/20 bg-[#06102b]/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
-            <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
+          <header className="sticky top-0 z-30 shrink-0 border-b border-amber-400/20 bg-[#06102b]/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-5">
               {/* Left: Title & Round */}
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-amber-400/15 text-amber-300">
@@ -350,7 +350,7 @@ export function App() {
           </header>
 
           {/* Full-Width Widescreen TV Stage */}
-          <main className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
+          <main className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col gap-2 px-3 py-2 sm:px-5 sm:py-2.5 lg:overflow-hidden">
             <TeamSidebarAndChat
               snapshot={snapshot}
               draftAnswer={draftAnswer}
@@ -358,7 +358,9 @@ export function App() {
               onAction={sendAction}
             />
 
-            <div className="min-w-0 flex-1">{renderMainStage()}</div>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {renderMainStage()}
+            </div>
           </main>
 
           {/* Floating Host Control Bar */}

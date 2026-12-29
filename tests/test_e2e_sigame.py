@@ -182,3 +182,74 @@ def test_gameplay_start_buzzer_and_antispoiler() -> None:
         if q_snap["phase"] != "QUESTION_REVEAL":
             assert q_snap["active_question"]["revealed_answer"] is None
             assert q_snap["host_spoiler"] is None
+
+
+def test_round_robin_team_turns_and_clean_media_prompt() -> None:
+    """Verify by_turns team rotation after a question and clean SIGame studio prompts on media."""
+    from backend.media.resolver import _clean_media_prompt
+    from backend.schemas import QuestionItem
+
+    # 1. Clean media prompt check (no awkward LLM "speed up 6x" phrasing)
+    q = QuestionItem(
+        id="m1",
+        base_price=300,
+        price=300,
+        media_kind="audio_clip",
+        media_effect="audio_fast",
+        media_token="tok_xyz",
+        question_text="Если вы ускорите эту песню 1985 года в шесть раз, услышите...",
+        answer="Take On Me",
+        comment="",
+    )
+    _clean_media_prompt(q)
+    assert "1.5" in q.question_text
+    assert "шесть раз" not in q.question_text
+    assert "1985" in q.comment
+
+    # 2. Round-robin turn rotation check (Team A -> Team B)
+    client = TestClient(app)
+    c = client.post("/api/rooms", json={"host_name": "Алиса", "host_mode": "ai"}).json()
+    code, t1, inv = c["room_code"], c["session_token"], c["invite_token"]
+    t2 = client.post(f"/api/rooms/{code}/join", json={"player_name": "Боб", "invite_token": inv}).json()["session_token"]
+    client.post(f"/api/rooms/{code}/pack/demo", headers={"Authorization": f"Bearer {t1}"})
+
+    with client.websocket_connect(f"/ws/{code}?token={t1}") as ws1, client.websocket_connect(
+        f"/ws/{code}?token={t2}"
+    ) as ws2:
+        s0 = ws1.receive_json()["data"]
+        ws2.receive_json()
+        team_a, team_b = s0["teams"][0]["team_id"], s0["teams"][1]["team_id"]
+        assert s0["settings"]["turn_mode"] == "by_turns"
+
+        ws1.send_json({"type": "join_team", "team_id": team_a})
+        ws2.send_json({"type": "join_team", "team_id": team_b})
+        ws1.send_json({"type": "start_game"})
+        ws1.send_json({"type": "next_phase"})  # ROUND_INTRO -> BOARD_SELECT
+
+        board1 = None
+        for _ in range(15):
+            m = ws1.receive_json()
+            if m["type"] == "snapshot" and m["data"]["phase"] == "BOARD_SELECT":
+                board1 = m["data"]
+                break
+        assert board1 is not None
+        first_turn_team = board1["selecting_team_id"]
+        first_cell = board1["board"][0]["cells"][0]["cell_id"]
+
+        # Play and skip to reveal -> back to BOARD_SELECT
+        ws1.send_json({"type": "select_cell", "cell_id": first_cell})
+        ws1.send_json({"type": "host_skip_question"})
+        ws1.send_json({"type": "next_phase"})  # QUESTION_REVEAL -> BOARD_SELECT
+
+        board2 = None
+        for _ in range(20):
+            m = ws1.receive_json()
+            if (
+                m["type"] == "snapshot"
+                and m["data"]["phase"] == "BOARD_SELECT"
+                and m["data"]["board"][0]["cells"][0]["played"] is True
+            ):
+                board2 = m["data"]
+                break
+        assert board2 is not None
+        assert board2["selecting_team_id"] != first_turn_team

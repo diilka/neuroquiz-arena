@@ -100,12 +100,12 @@ function ImageMediaStage({ question }: { question: ActiveQuestionPublic }) {
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 260, damping: 24 }}
-      className="relative mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-amber-400/30 bg-slate-950/70 p-2 shadow-2xl shadow-blue-950/60 backdrop-blur-xl"
+      className="relative mx-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-amber-400/30 bg-slate-950/70 p-2 shadow-2xl shadow-blue-950/60 backdrop-blur-xl"
     >
       {isBlurReveal && (
-        <div className="mb-2 flex items-center justify-between gap-2 px-1">
+        <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-bold tracking-wide ${
               question.unmute_media
                 ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
                 : "border-amber-400/50 bg-amber-500/20 text-amber-200"
@@ -124,11 +124,11 @@ function ImageMediaStage({ question }: { question: ActiveQuestionPublic }) {
         </div>
       )}
 
-      <div className="relative flex max-h-[42vh] min-h-[180px] items-center justify-center overflow-hidden rounded-xl bg-slate-900/90">
+      <div className="relative mx-auto flex aspect-video max-h-[46dvh] w-full items-center justify-center overflow-hidden rounded-xl bg-slate-900/90">
         <img
           src={question.media_url ?? ""}
           alt="Изображение к вопросу"
-          className="max-h-[40vh] w-auto max-w-full rounded-lg object-contain transition-[filter] duration-300 ease-out select-none"
+          className="h-full w-full rounded-lg object-contain transition-[filter] duration-300 ease-out select-none"
           style={{ filter: `blur(${blurPx}px)` }}
           draggable={false}
         />
@@ -356,9 +356,15 @@ function VideoMediaStage({
   volume: number;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const safeStartRef = useRef<number>(7.5);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   const shouldMute = !question.unmute_media || muted || autoplayBlocked;
+
+  const computeSafeStart = (duration: number): number => {
+    if (!Number.isFinite(duration) || duration <= 0) return 0;
+    return duration > 16 ? 7.5 : Math.min(4, duration * 0.25);
+  };
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -367,7 +373,11 @@ function VideoMediaStage({
     vid.muted = shouldMute;
 
     if (question.unmute_media && !muted) {
-      vid.currentTime = 0;
+      const start = Number.isFinite(vid.duration)
+        ? computeSafeStart(vid.duration)
+        : safeStartRef.current;
+      safeStartRef.current = start;
+      vid.currentTime = start;
       const playPromise = vid.play();
       if (playPromise) {
         playPromise.catch(() => {
@@ -377,15 +387,38 @@ function VideoMediaStage({
     }
   }, [question.unmute_media, muted, volume, shouldMute]);
 
+  const handleLoadedMetadata = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const safeStart = computeSafeStart(video.duration);
+    safeStartRef.current = safeStart;
+    video.currentTime = safeStart;
+    void video.play().catch(() => {});
+  };
+
   const handleTimeUpdate = () => {
     const vid = videoRef.current;
-    if (!vid) return;
-    const limit = question.unmute_media
-      ? 20
-      : Math.max(2, question.clip_duration_sec || 10);
-    if (vid.currentTime >= limit) {
-      vid.currentTime = 0;
-      void vid.play().catch(() => {});
+    if (!vid || !Number.isFinite(vid.duration) || vid.duration <= 0) return;
+
+    const safeStart = computeSafeStart(vid.duration);
+    safeStartRef.current = safeStart;
+
+    if (!question.unmute_media) {
+      const clipLen = Math.max(2, question.clip_duration_sec || 10);
+      const safeEnd = Math.max(
+        safeStart + 1.5,
+        Math.min(vid.duration - 2, safeStart + clipLen),
+      );
+      if (vid.currentTime < safeStart - 0.25 || vid.currentTime >= safeEnd) {
+        vid.currentTime = safeStart;
+        void vid.play().catch(() => {});
+      }
+    } else {
+      const revealEnd = Math.min(vid.duration - 0.5, safeStart + 20);
+      if (vid.currentTime >= revealEnd) {
+        vid.currentTime = safeStart;
+        void vid.play().catch(() => {});
+      }
     }
   };
 
@@ -404,11 +437,11 @@ function VideoMediaStage({
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 260, damping: 24 }}
-      className="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-indigo-400/30 bg-slate-950/80 p-2.5 shadow-2xl shadow-blue-950/70 backdrop-blur-xl"
+      className="mx-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-indigo-400/30 bg-slate-950/80 p-2 shadow-2xl shadow-blue-950/70 backdrop-blur-xl"
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 px-1">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-bold tracking-wide ${
             question.unmute_media
               ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
               : "border-indigo-400/50 bg-indigo-500/20 text-indigo-200"
@@ -428,7 +461,7 @@ function VideoMediaStage({
           <button
             type="button"
             onClick={handleUnlockSound}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/30"
+            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/30"
           >
             <VolumeX className="h-4 w-4" />
             Включить звук клипа
@@ -436,16 +469,20 @@ function VideoMediaStage({
         )}
       </div>
 
-      <div className="relative flex max-h-[42vh] min-h-[180px] items-center justify-center overflow-hidden rounded-xl bg-black">
+      <div className="relative mx-auto flex aspect-video max-h-[46dvh] w-full items-center justify-center overflow-hidden rounded-xl bg-black">
         <video
           ref={videoRef}
           src={question.media_url ?? ""}
           autoPlay
-          loop
           playsInline
           muted={shouldMute}
+          onLoadedMetadata={handleLoadedMetadata}
           onTimeUpdate={handleTimeUpdate}
-          className={`max-h-[40vh] w-full rounded-lg object-contain transition duration-300 ${
+          className={`h-full w-full transition-transform duration-300 ${
+            question.unmute_media
+              ? "scale-100 object-contain"
+              : "scale-[1.16] object-cover"
+          } ${
             !question.unmute_media && question.media_effect === "video_bw"
               ? "grayscale contrast-125"
               : ""
