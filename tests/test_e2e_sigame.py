@@ -299,14 +299,33 @@ def test_user_auth_ownership_and_delete_protection(tmp_path: Path, monkeypatch) 
 
     client = TestClient(app)
 
-    # Register two users
-    r1 = client.post("/api/auth/register", json={"username": "Алиса_1", "password": "secret1"})
+    # Registration requires valid promo code ("diilka" by default)
+    r_bad_promo = client.post(
+        "/api/auth/register",
+        json={"username": "RandomGuy", "password": "secret1", "promo_code": "wrong"},
+    )
+    assert r_bad_promo.status_code == 403
+
+    r_no_promo = client.post(
+        "/api/auth/register",
+        json={"username": "RandomGuy", "password": "secret1"},
+    )
+    assert r_no_promo.status_code == 403
+
+    # Register two users with valid promo code
+    r1 = client.post(
+        "/api/auth/register",
+        json={"username": "Алиса_1", "password": "secret1", "promo_code": "diilka"},
+    )
     assert r1.status_code == 200
     tok1 = r1.json()["token"]
     uid1 = r1.json()["user"]["user_id"]
 
     # Case-insensitive duplicate username rejected
-    r_dup = client.post("/api/auth/register", json={"username": "алиса_1", "password": "secret2"})
+    r_dup = client.post(
+        "/api/auth/register",
+        json={"username": "алиса_1", "password": "secret2", "promo_code": "DIILKA"},
+    )
     assert r_dup.status_code == 400
 
     # Login
@@ -318,13 +337,21 @@ def test_user_auth_ownership_and_delete_protection(tmp_path: Path, monkeypatch) 
     assert client.get("/api/auth/me", headers={"X-User-Token": tok1}).json()["user"]["username"] == "Алиса_1"
     assert client.get("/api/auth/me").json()["user"] is None
 
-    r2 = client.post("/api/auth/register", json={"username": "Bob", "password": "secret2"})
+    r2 = client.post(
+        "/api/auth/register",
+        json={"username": "Bob", "password": "secret2", "promo_code": "diilka"},
+    )
     assert r2.status_code == 200
     tok2 = r2.json()["token"]
 
-    # Create room and import demo pack as Alice, then as Bob
+    # Unauthenticated visitor cannot generate using the server OpenRouter key
     room_resp = client.post("/api/rooms", json={"host_name": "Хост", "host_mode": "ai"}).json()
     code, host_tok = room_resp["room_code"], room_resp["session_token"]
+    r_unauth_gen = client.post(
+        f"/api/rooms/{code}/pack/generate",
+        json={"topic_prompt": "Кино", "key_mode": "server"},
+    )
+    assert r_unauth_gen.status_code == 403
     client.post(f"/api/rooms/{code}/pack/demo")
     demo_pack = client.get(
         f"/api/rooms/{code}/pack/export", headers={"Authorization": f"Bearer {host_tok}"}

@@ -1621,17 +1621,33 @@ export function LobbyView() {
                       </div>
 
                       {keyMode === "server" ? (
-                        <input
-                          type="password"
-                          value={serverPin}
-                          onChange={(e) => setServerPin(e.target.value)}
-                          placeholder={
-                            snapshot.server_has_ai_key
-                              ? "Серверный PIN-код (если требуется)"
-                              : "Серверный ключ не настроен — переключитесь на BYOK"
-                          }
-                          className="min-h-[40px] w-full rounded-xl border border-white/[0.08] bg-[#10172A] px-3 text-xs text-white placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
-                        />
+                        !authUser ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5B841]/30 bg-[#F5B841]/10 px-3 py-2.5 text-xs text-amber-100">
+                            <span>
+                              Серверный ключ доступен только по аккаунту (рега по
+                              промокоду)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setAuthModalOpen(true)}
+                              className="cursor-pointer rounded-lg bg-[#F5B841] px-2.5 py-1.5 text-[11px] font-extrabold text-[#05070E] hover:brightness-105"
+                            >
+                              Войти
+                            </button>
+                          </div>
+                        ) : (
+                          <input
+                            type="password"
+                            value={serverPin}
+                            onChange={(e) => setServerPin(e.target.value)}
+                            placeholder={
+                              snapshot.server_has_ai_key
+                                ? "Серверный PIN-код (если требуется)"
+                                : "Серверный ключ не настроен — переключитесь на BYOK"
+                            }
+                            className="min-h-[40px] w-full rounded-xl border border-white/[0.08] bg-[#10172A] px-3 text-xs text-white placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none"
+                          />
+                        )
                       ) : (
                         <div className="flex gap-2">
                           <input

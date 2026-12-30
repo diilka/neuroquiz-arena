@@ -99,8 +99,17 @@ def _create_token(user: AuthUser) -> str:
     return f"{payload_b64}.{sig}"
 
 
-def register_user(username: str, password: str) -> tuple[str, AuthUser]:
-    """Register a new user and return (token, AuthUser)."""
+def register_user(
+    username: str, password: str, promo_code: str = ""
+) -> tuple[str, AuthUser]:
+    """Register a new user (requiring promo code if configured) and return (token, AuthUser)."""
+    from backend.config import settings
+
+    expected_promo = (settings.registration_promo_code or "").strip().lower()
+    provided_promo = (promo_code or "").strip().lower()
+    if expected_promo and not hmac.compare_digest(provided_promo, expected_promo):
+        raise PermissionError("Неверный промокод для регистрации.")
+
     clean_name = (username or "").strip()
     if not USERNAME_RE.match(clean_name):
         raise ValueError(

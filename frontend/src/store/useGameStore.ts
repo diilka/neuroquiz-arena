@@ -179,7 +179,11 @@ interface GameStoreState {
   initFromStorageAndUrl: () => void;
 
   initAuth: () => Promise<void>;
-  registerUser: (username: string, password: string) => Promise<void>;
+  registerUser: (
+    username: string,
+    password: string,
+    promoCode: string,
+  ) => Promise<void>;
   loginUser: (username: string, password: string) => Promise<void>;
   logoutUser: () => void;
 
@@ -437,11 +441,15 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
     },
 
-    registerUser: async (username, password) => {
+    registerUser: async (username, password, promoCode) => {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          promo_code: promoCode.trim(),
+        }),
       });
       if (!res.ok) {
         throw new Error(await parseError(res));

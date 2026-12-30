@@ -12,6 +12,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [promoCode, setPromoCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,9 +50,15 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
       if (mode === "login") {
         await loginUser(trimmedUser, password);
       } else {
-        await registerUser(trimmedUser, password);
+        if (!promoCode.trim()) {
+          setError("Введите промокод для регистрации");
+          setSubmitting(false);
+          return;
+        }
+        await registerUser(trimmedUser, password, promoCode.trim());
       }
       setPassword("");
+      setPromoCode("");
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка авторизации");
@@ -153,10 +160,27 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
             autoComplete={
               mode === "login" ? "current-password" : "new-password"
             }
-            className="min-h-[44px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3.5 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
             required
           />
         </div>
+
+        {mode === "register" && (
+          <div>
+            <label className="typo-label mb-1.5 block text-slate-400">
+              Промокод
+            </label>
+            <input
+              type="text"
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value)}
+              placeholder="Введите промокод доступа"
+              autoComplete="off"
+              className="min-h-[44px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3.5 text-base text-white placeholder:text-slate-500 focus:border-[#3B82F6] focus:outline-none sm:text-sm"
+              required
+            />
+          </div>
+        )}
 
         {error && (
           <div className="rounded-xl border border-[#F43F5E]/40 bg-[#F43F5E]/15 px-3 py-2 text-xs font-medium text-rose-200">

@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     server_key_pin: str = ""
     default_openrouter_model: str = "deepseek/deepseek-v4.1-flash-1214"
+    registration_promo_code: str = "diilka"
 
     def get_server_secret(self) -> SecretKey:
         """Return the server OpenRouter API key wrapped in SecretKey."""

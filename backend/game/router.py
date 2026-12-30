@@ -77,13 +77,16 @@ class ByokRequest(BaseModel):
 class AuthCredentialsRequest(BaseModel):
     username: str
     password: str
+    promo_code: str = ""
 
 
 @api_router.post("/auth/register")
 async def auth_register(req: AuthCredentialsRequest) -> dict[str, Any]:
     """Register a new user account and return an HMAC-signed token."""
     try:
-        token, user = register_user(req.username, req.password)
+        token, user = register_user(req.username, req.password, req.promo_code)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {
@@ -256,8 +259,14 @@ async def generate_pack(
         raise HTTPException(status_code=404, detail="Комната не найдена.")
 
     override_key = SecretKey(x_openrouter_key.strip()) if x_openrouter_key.strip() else None
+    user = verify_user_token(x_user_token)
 
     if req.key_mode == "server":
+        if not override_key and not room.byok_key and user is None:
+            raise HTTPException(
+                status_code=403,
+                detail="Для генерации за счёт серверного ключа войдите в аккаунт (регистрация по промокоду) или укажите свой ключ OpenRouter (BYOK).",
+            )
         if settings.ai_key_policy == "byok_only" and not override_key and not room.byok_key:
             raise HTTPException(
                 status_code=403,
@@ -280,7 +289,6 @@ async def generate_pack(
     if override_key:
         room.byok_key = override_key
 
-    user = verify_user_token(x_user_token)
     room.start_generation(
         req,
         override_key=override_key,
