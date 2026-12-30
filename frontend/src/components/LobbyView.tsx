@@ -341,7 +341,9 @@ export function LobbyView() {
     );
   }, [savedThemes, themeSearch]);
 
-  const effectiveModelId = customModelId.trim() || selectedModelId;
+  const effectiveModelId = customModelId.trim().includes("/")
+    ? customModelId.trim()
+    : selectedModelId;
 
   const handleCopyCode = async () => {
     if (!snapshot) return;
@@ -1549,7 +1551,11 @@ export function LobbyView() {
                       <div className="relative">
                         <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
                         <input
-                          type="text"
+                          type="search"
+                          name="openrouter_model_search"
+                          autoComplete="off"
+                          data-1p-ignore
+                          data-lpignore="true"
                           value={modelSearch}
                           onChange={(e) => setModelSearch(e.target.value)}
                           placeholder="Поиск среди всех моделей OpenRouter..."
@@ -1593,9 +1599,15 @@ export function LobbyView() {
 
                       <input
                         type="text"
+                        name="openrouter_custom_model_id"
+                        autoComplete="off"
+                        data-1p-ignore
+                        data-lpignore="true"
+                        readOnly
+                        onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
                         value={customModelId}
                         onChange={(e) => setCustomModelId(e.target.value)}
-                        placeholder="Или впишите model_id вручную (напр. anthropic/claude-3.7-sonnet)"
+                        placeholder="Или впишите model_id вручную (напр. anthropic/claude-haiku-5.5)"
                         className="min-h-[38px] w-full rounded-xl border border-white/[0.08] bg-[#10172A] px-3 font-mono text-xs text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
                       />
                     </div>
@@ -1645,6 +1657,10 @@ export function LobbyView() {
                         ) : (
                           <input
                             type="password"
+                            name="server_key_pin_code"
+                            autoComplete="new-password"
+                            data-1p-ignore
+                            data-lpignore="true"
                             value={serverPin}
                             onChange={(e) => setServerPin(e.target.value)}
                             placeholder={
@@ -1659,6 +1675,10 @@ export function LobbyView() {
                         <div className="flex gap-2">
                           <input
                             type="password"
+                            name="openrouter_byok_token"
+                            autoComplete="new-password"
+                            data-1p-ignore
+                            data-lpignore="true"
                             value={byokKey}
                             onChange={(e) => setByokKey(e.target.value)}
                             placeholder={

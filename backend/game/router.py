@@ -258,6 +258,12 @@ async def generate_pack(
     if not room:
         raise HTTPException(status_code=404, detail="Комната не найдена.")
 
+    if "/" not in (req.model_id or "").strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Укажите корректный ID модели OpenRouter в формате provider/model.",
+        )
+
     override_key = SecretKey(x_openrouter_key.strip()) if x_openrouter_key.strip() else None
     user = verify_user_token(x_user_token)
 
