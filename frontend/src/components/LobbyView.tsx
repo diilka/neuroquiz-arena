@@ -1521,6 +1521,27 @@ export function LobbyView() {
                         </span>
                       </div>
 
+                      {/ч[её]рн|18\+|прожар|трэш/i.test(topicPrompt) &&
+                        effectiveModelId.includes("deepseek") && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5B841]/30 bg-[#F5B841]/10 px-3 py-2 text-[11px] text-amber-100">
+                            <span>
+                              Для едкого чёрного юмора и 18+ лучше подходит{" "}
+                              <strong>Claude Haiku 5.5</strong> (меньше
+                              цензурит шутки)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedModelId("anthropic/claude-haiku-5.5");
+                                setCustomModelId("");
+                              }}
+                              className="cursor-pointer rounded-lg bg-[#F5B841] px-2.5 py-1 text-[11px] font-extrabold text-[#05070E] hover:brightness-105"
+                            >
+                              Выбрать Claude
+                            </button>
+                          </div>
+                        )}
+
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {FEATURED_MODELS.map((m) => {
                           const active =
