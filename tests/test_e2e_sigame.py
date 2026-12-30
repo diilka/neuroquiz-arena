@@ -538,9 +538,8 @@ def test_pack_generator_media_per_round_and_custom_themes() -> None:
     ]
 
     quotas = _allocate_round_media_quotas(planned_rounds[0], media_per_round=8, include_multimedia=True)
-    assert sum(quotas) == 8
-    # Prioritized media themes (indices 0, 1, 3) get 2 each, non-media (2, 4) get 1 each
-    assert quotas == [2, 2, 1, 2, 1]
+    # Dedicated interactive themes ("Саундтреки 90-х", "Культовые постеры", "ИИ Тема 2" [muted_clips]) get 5/5
+    assert quotas == [5, 5, 0, 5, 0]
 
     t_sys, _ = _build_theme_prompts(
         req=req,
@@ -548,9 +547,21 @@ def test_pack_generator_media_per_round_and_custom_themes() -> None:
         theme_title="Саундтреки 90-х",
         theme_desc="",
         style_hint="audio_hits",
-        target_media_count=2,
+        target_media_count=5,
     )
-    assert "ровно 2 из 5 вопросов ДОЛЖНЫ иметь media_kind != 'none'" in t_sys
+    assert "5 ИЗ 5" in t_sys
+    assert "audio_clip" in t_sys
+
+    m_sys, _ = _build_theme_prompts(
+        req=req,
+        round_number=1,
+        theme_title="Клипы без звука",
+        theme_desc="",
+        style_hint="normal",
+        target_media_count=5,
+    )
+    assert "5 ИЗ 5" in m_sys
+    assert "muted_video" in m_sys
 
 
 def test_siq_parser_v4_v5_and_theme_splitter(tmp_path: Path, monkeypatch) -> None:

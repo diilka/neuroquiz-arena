@@ -169,6 +169,55 @@ def _build_planning_prompts(
     return system_prompt, user_prompt
 
 
+_MEDIA_PRIORITY_HINTS = {
+    "audio_apozh",
+    "audio_reversed",
+    "audio_hits",
+    "audio_clip",
+    "muted_clips",
+    "muted_video",
+    "image_visual",
+    "image",
+}
+
+
+def _infer_interactive_style(theme_title: str, style_hint: str) -> str:
+    """Normalize explicit style_hint or infer dedicated interactive format from theme title."""
+    hint = (style_hint or "normal").strip().lower()
+    if hint in (
+        "audio_apozh",
+        "audio_reversed",
+        "audio_hits",
+        "audio_clip",
+        "muted_clips",
+        "muted_video",
+        "image_visual",
+        "image",
+        "emoji_rebus",
+        "emoji",
+        "shlakoblokun",
+        "bad_translation",
+    ):
+        return hint
+
+    low = (theme_title or "").strip().lower()
+    if "апож" in low or "наоборот" in low or "задом" in low:
+        return "audio_apozh"
+    if "клип" in low or "без звука" in low:
+        return "muted_clips"
+    if any(k in low for k in ("угадай мелод", "саундтрек", "песн", "хит", "трек")):
+        return "audio_hits"
+    if any(k in low for k in ("кадр", "фото", "картин", "логотип", "флаг", "постер")):
+        return "image_visual"
+    if "эмодзи" in low or "смайл" in low:
+        return "emoji_rebus"
+    if "шлакоблок" in low or "гибрид" in low or "скрещ" in low:
+        return "shlakoblokun"
+    if "кривой перевод" in low or "перевод" in low:
+        return "bad_translation"
+    return hint
+
+
 def _build_theme_prompts(
     req: PackGenerateRequest,
     round_number: int,
@@ -179,10 +228,48 @@ def _build_theme_prompts(
 ) -> tuple[str, str]:
     """Build system and user prompts for Phase 2 (5 questions for one theme)."""
     difficulty_desc = _DIFFICULTY_DESCRIPTIONS.get(req.difficulty, _DIFFICULTY_DESCRIPTIONS["medium"])
+    effective_style = _infer_interactive_style(theme_title, style_hint)
+
+    dedicated_format_rule = ""
+    if req.include_multimedia and effective_style in ("audio_apozh", "audio_reversed"):
+        dedicated_format_rule = (
+            "СПЕЦТЕМА «АПОЖ» — 100% ИНТЕРАКТИВ (5 ИЗ 5):\n"
+            "- ВСЕ 5 вопросов ОБЯЗАНЫ иметь media_kind='audio_clip', media_effect='audio_reversed' и реальный трек в media_query_en ('Artist - Song Title')!\n"
+            "- Запрещено делать текстовые вопросы-заглушки (media_kind='none') в этой теме!\n"
+        )
+    elif req.include_multimedia and effective_style in ("muted_clips", "muted_video"):
+        dedicated_format_rule = (
+            "СПЕЦТЕМА «КЛИПЫ БЕЗ ЗВУКА» — 100% ИНТЕРАКТИВ (5 ИЗ 5):\n"
+            "- ВСЕ 5 вопросов ОБЯЗАНЫ иметь media_kind='muted_video', media_effect='normal' или 'video_bw' и реальный известный клип в media_query_en ('Artist Song Title')!\n"
+            "- Запрещено делать текстовые вопросы-заглушки (media_kind='none') в этой теме!\n"
+        )
+    elif req.include_multimedia and effective_style in ("audio_hits", "audio_clip"):
+        dedicated_format_rule = (
+            "СПЕЦТЕМА «МУЗЫКА / ХИТЫ» — 100% ИНТЕРАКТИВ (5 ИЗ 5):\n"
+            "- ВСЕ 5 вопросов ОБЯЗАНЫ иметь media_kind='audio_clip' (normal, audio_fast или audio_slow) и реальный трек в media_query_en ('Artist - Song Title')!\n"
+            "- Запрещено делать текстовые вопросы-заглушки (media_kind='none') в этой теме!\n"
+        )
+    elif req.include_multimedia and effective_style in ("image_visual", "image"):
+        dedicated_format_rule = (
+            "СПЕЦТЕМА «ВИЗУАЛ / ФОТО» — 100% ИНТЕРАКТИВ (5 ИЗ 5):\n"
+            "- ВСЕ 5 вопросов ОБЯЗАНЫ иметь media_kind='image' (normal или image_blur_reveal) и точный заголовок статьи Википедии в media_query_en и media_query_ru!\n"
+        )
+    elif effective_style in ("emoji_rebus", "emoji"):
+        dedicated_format_rule = (
+            "СПЕЦТЕМА «ЭМОДЗИ-РЕБУСЫ» — 100% ИНТЕРАКТИВ (5 ИЗ 5):\n"
+            "- ВСЕ 5 вопросов ОБЯЗАНЫ быть выразительными эмодзи-ребусами!\n"
+        )
+    elif effective_style == "shlakoblokun":
+        dedicated_format_rule = (
+            "СПЕЦТЕМА «ШЛАКОБЛОКУНЬ» — 100% ИНТЕРАКТИВ (5 ИЗ 5):\n"
+            "- ВСЕ 5 вопросов ОБЯЗАНЫ быть загадками на скрещивание двух слов/объектов в одно слово-гибрид (как «Шлакоблокунь» = шлакоблок + окунь)!\n"
+        )
 
     quota_instruction = ""
     if req.include_multimedia and target_media_count is not None:
-        if target_media_count > 0:
+        if dedicated_format_rule:
+            quota_instruction = dedicated_format_rule
+        elif target_media_count > 0:
             quota_instruction = (
                 f"ОБЯЗАТЕЛЬНАЯ КВОТА МУЛЬТИМЕДИА В ЭТОЙ ТЕМЕ: ровно {target_media_count} из 5 вопросов ДОЛЖНЫ иметь media_kind != 'none' "
                 "(используй 'audio_clip', 'muted_video' или 'image' с реальными проверяемыми запросами в iTunes / Википедии!). "
@@ -455,36 +542,36 @@ def _build_question_item(
     )
 
 
-_MEDIA_PRIORITY_HINTS = {"audio_apozh", "audio_hits", "muted_clips", "image_visual"}
-
-
 def _allocate_round_media_quotas(
     round_themes: list[dict[str, str]],
     media_per_round: int,
     include_multimedia: bool,
 ) -> list[int]:
-    """Distribute target_media_count across themes in a round, prioritizing media-oriented themes."""
+    """Give dedicated interactive themes 5/5 media slots and distribute remaining media_per_round."""
     num_themes = len(round_themes)
     if num_themes == 0:
         return []
-    if not include_multimedia or media_per_round <= 0:
+    if not include_multimedia:
         return [0] * num_themes
 
-    target_media = min(max(0, media_per_round), num_themes * 5)
-    base = target_media // num_themes
-    rem = target_media % num_themes
-    quotas = [min(5, base)] * num_themes
+    quotas = [0] * num_themes
+    dedicated_indices: set[int] = set()
+    for idx, t in enumerate(round_themes):
+        eff = _infer_interactive_style(t.get("title", ""), t.get("style_hint", ""))
+        if eff in _MEDIA_PRIORITY_HINTS:
+            quotas[idx] = 5
+            dedicated_indices.add(idx)
 
-    priority_order = sorted(
-        range(num_themes),
-        key=lambda idx: (
-            0 if round_themes[idx].get("style_hint") in _MEDIA_PRIORITY_HINTS else 1,
-            idx,
-        ),
-    )
-    for idx in priority_order[:rem]:
-        if quotas[idx] < 5:
-            quotas[idx] += 1
+    remaining_budget = max(0, min(media_per_round, num_themes * 5) - sum(quotas))
+    non_dedicated = [i for i in range(num_themes) if i not in dedicated_indices]
+    if remaining_budget > 0 and non_dedicated:
+        base = remaining_budget // len(non_dedicated)
+        rem = remaining_budget % len(non_dedicated)
+        for idx in non_dedicated:
+            quotas[idx] = min(5, base)
+        for idx in non_dedicated[:rem]:
+            if quotas[idx] < 5:
+                quotas[idx] += 1
     return quotas
 
 
@@ -673,6 +760,8 @@ async def generate_sigame_pack(
                     else {}
                 )
                 special_type = special_map.get((round_number, theme_idx, q_idx), "standard")
+                if special_type == "secret_bonus" and target_media_count >= 5:
+                    special_type = "standard"
                 questions.append(
                     _build_question_item(
                         raw_q=raw_q,
