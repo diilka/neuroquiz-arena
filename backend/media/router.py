@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import re
 
 import qrcode
@@ -10,11 +11,13 @@ import qrcode.constants
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from qrcode.image.svg import SvgPathImage
 
+import backend.sibrowser as sibrowser
 from backend.media.resolver import MEDIA_CACHE
 
 router = APIRouter(prefix="/api", tags=["media"])
 
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
+_SAFE_TOKEN_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 
 _ANTI_SPOILER_HEADERS = {
     "Content-Disposition": "inline",
@@ -58,14 +61,39 @@ def _parse_byte_range(range_header: str, total: int) -> tuple[int, int] | None:
     return start, end
 
 
+def _load_disk_siq_media(token: str) -> tuple[bytes, str] | None:
+    if not _SAFE_TOKEN_RE.match(token):
+        return None
+    bin_path = sibrowser.SIQ_MEDIA_DIR / f"{token}.bin"
+    meta_path = sibrowser.SIQ_MEDIA_DIR / f"{token}.meta"
+    if not bin_path.is_file():
+        return None
+    content_type = "application/octet-stream"
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            content_type = str(meta.get("content_type") or content_type)
+        except Exception:
+            pass
+    try:
+        return bin_path.read_bytes(), content_type
+    except Exception:
+        return None
+
+
 @router.get("/media/{token}")
 async def get_media(token: str, request: Request) -> Response:
-    """Serve cached media with anti-spoiler headers and HTTP 206 Range support."""
+    """Serve cached or disk-backed media with anti-spoiler headers and HTTP 206 Range support."""
     entry = MEDIA_CACHE.get(token)
-    if entry is None:
-        raise HTTPException(status_code=404, detail="Media not found")
+    if entry is not None:
+        data, content_type = entry.data, entry.content_type
+    else:
+        disk = _load_disk_siq_media(token)
+        if disk is None:
+            raise HTTPException(status_code=404, detail="Media not found")
+        data, content_type = disk
 
-    total = len(entry.data)
+    total = len(data)
     range_header = request.headers.get("range")
 
     if range_header:
@@ -80,11 +108,11 @@ async def get_media(token: str, request: Request) -> Response:
             )
 
         start, end = parsed
-        chunk = entry.data[start : end + 1]
+        chunk = data[start : end + 1]
         return Response(
             content=chunk,
             status_code=206,
-            media_type=entry.content_type,
+            media_type=content_type,
             headers={
                 **_ANTI_SPOILER_HEADERS,
                 "Content-Range": f"bytes {start}-{end}/{total}",
@@ -93,9 +121,9 @@ async def get_media(token: str, request: Request) -> Response:
         )
 
     return Response(
-        content=entry.data,
+        content=data,
         status_code=200,
-        media_type=entry.content_type,
+        media_type=content_type,
         headers={
             **_ANTI_SPOILER_HEADERS,
             "Content-Length": str(total),

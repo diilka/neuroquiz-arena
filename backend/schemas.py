@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 QuestionType = Literal[
     "standard",
@@ -112,6 +112,13 @@ class GamePack(BaseModel):
     final_themes: list[FinalThemeItem]
 
 
+class CustomThemeSpec(BaseModel):
+    """User-specified theme slot for 1-by-1 pack builder."""
+
+    title: str
+    format: str = "auto"
+
+
 class PackGenerateRequest(BaseModel):
     """Request payload for AI game pack generation."""
 
@@ -127,6 +134,17 @@ class PackGenerateRequest(BaseModel):
     server_pin: str = ""
     include_multimedia: bool = True
     sigame_fun_mode: bool = True
+    media_per_round: int = 3
+    custom_themes: list[CustomThemeSpec] = Field(default_factory=list)
+
+    @field_validator("media_per_round", mode="before")
+    @classmethod
+    def _clamp_media_per_round(cls, v: Any) -> int:
+        try:
+            val = int(v)
+        except (TypeError, ValueError):
+            val = 3
+        return max(0, min(30, val))
 
 
 class GenerationProgress(BaseModel):
@@ -343,6 +361,8 @@ class SavedThemeEntry(BaseModel):
     questions_count: int
     has_multimedia: bool = False
     created_at: float
+    owner_id: str = ""
+    owner_name: str = ""
 
 
 class SavedPackSummary(BaseModel):
@@ -356,6 +376,8 @@ class SavedPackSummary(BaseModel):
     themes_count: int
     questions_count: int
     theme_titles: list[str] = Field(default_factory=list)
+    owner_id: str = ""
+    owner_name: str = ""
 
 
 class AssemblePackRequest(BaseModel):

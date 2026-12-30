@@ -498,6 +498,8 @@ class GameRoom:
         self._last_final_reveal_at: float = 0.0
 
         self.judge_model_id: str = settings.default_openrouter_model
+        self.pack_owner_id: str = ""
+        self.pack_owner_name: str = ""
         self.created_at: float = time.time()
         self.last_activity_at: float = time.time()
 
@@ -921,7 +923,11 @@ class GameRoom:
         await asyncio.gather(*(_resolve_one(q) for q in to_resolve), return_exceptions=True)
 
     def start_generation(
-        self, req: PackGenerateRequest, override_key: SecretKey | None = None
+        self,
+        req: PackGenerateRequest,
+        override_key: SecretKey | None = None,
+        owner_id: str = "",
+        owner_name: str = "",
     ) -> None:
         """Start background AI pack generation."""
         if self._generation_task and not self._generation_task.done():
@@ -930,6 +936,8 @@ class GameRoom:
             self.judge_model_id = req.judge_model_id
         elif req.model_id:
             self.judge_model_id = req.model_id
+        self.pack_owner_id = owner_id
+        self.pack_owner_name = owner_name
         self.phase = "PACK_GENERATION"
         self.generation = GenerationProgress(
             status="planning",
@@ -987,7 +995,12 @@ class GameRoom:
             try:
                 from backend.packs_store import save_pack_to_history
 
-                save_pack_to_history(pack, model_id=req.model_id)
+                save_pack_to_history(
+                    pack,
+                    model_id=req.model_id,
+                    owner_id=self.pack_owner_id,
+                    owner_name=self.pack_owner_name,
+                )
             except Exception:
                 logger.exception("Failed to save generated pack %s to history", pack.pack_id)
             await self.broadcast_snapshot()
@@ -1206,6 +1219,53 @@ class GameRoom:
             await self.broadcast_sfx("victory")
             await self.broadcast_snapshot()
             return
+
+        if self.phase == "MATCH_SUMMARY":
+            await self._return_to_lobby()
+            return
+
+    async def _return_to_lobby(self) -> None:
+        """Reset match state back to LOBBY while preserving teams, players, and settings."""
+        self.phase = "LOBBY"
+        self.round_number = 1
+        self.selecting_team_id = None
+        self.active_question = None
+        self.auction = None
+        self.cat = None
+        self.final_state = None
+        self.phase_ends_at = None
+        self.paused = False
+        self._pause_remaining_sec = None
+
+        for team in self.teams.values():
+            team.score = 0
+            team.ready = False
+            team.blocked_for_question = False
+            team.cooldown_until = 0.0
+            team.suggested_cells = []
+            team.has_submitted_all = False
+            team.final_wager = None
+            team.final_answer = None
+            team.final_wager_submitted = False
+            team.final_answer_submitted = False
+
+        for player in self.players.values():
+            player.falsestart_locked = False
+            player.fast_buzzes = 0
+            player.correct_answers = 0
+
+        if self.pack:
+            for rnd in self.pack.rounds:
+                for theme in rnd.themes:
+                    for q in theme.questions:
+                        q.played = False
+            for ft in self.pack.final_themes:
+                ft.eliminated = False
+
+        await self.broadcast_snapshot()
+        await self.broadcast_toast(
+            "Возврат в лобби — можно менять настройки и пак!", "info"
+        )
 
     # ------------------------------------------------------------------
     # Client Action Dispatcher
@@ -1564,6 +1624,10 @@ class GameRoom:
 
             if action_type == "next_phase" and is_host:
                 await self._on_phase_timeout()
+                return
+
+            if action_type == "return_to_lobby" and is_host:
+                await self._return_to_lobby()
                 return
 
             if action_type == "host_skip_question" and is_host:

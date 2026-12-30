@@ -426,6 +426,7 @@ async def _resolve_image(
     client: httpx.AsyncClient,
     query_en: str,
     query_ru: str,
+    fallback_answer: str = "",
 ) -> tuple[bytes, str] | None:
     candidates: list[str] = []
 
@@ -440,11 +441,31 @@ async def _resolve_image(
         if result is not None:
             return result
 
+    seen_queries = {q.lower() for q in (query_en, query_ru) if q}
     for q in (query_en, query_ru):
         if not q:
             continue
         commons_urls = await _search_wikimedia_commons(
             client, q, ALLOWED_IMAGE_MIMES, is_image=True
+        )
+        for url in commons_urls:
+            result = await _download_media_bytes(client, url, ALLOWED_IMAGE_MIMES)
+            if result is not None:
+                return result
+
+    if fallback_answer and fallback_answer.lower() not in seen_queries:
+        fb_urls: list[str] = []
+        if _has_cyrillic(fallback_answer):
+            fb_urls.extend(await _search_wikipedia_pageimage(client, "ru", fallback_answer))
+        else:
+            fb_urls.extend(await _search_wikipedia_pageimage(client, "en", fallback_answer))
+            fb_urls.extend(await _search_wikipedia_pageimage(client, "ru", fallback_answer))
+        for url in fb_urls:
+            result = await _download_media_bytes(client, url, ALLOWED_IMAGE_MIMES)
+            if result is not None:
+                return result
+        commons_urls = await _search_wikimedia_commons(
+            client, fallback_answer, ALLOWED_IMAGE_MIMES, is_image=True
         )
         for url in commons_urls:
             result = await _download_media_bytes(client, url, ALLOWED_IMAGE_MIMES)
@@ -458,8 +479,12 @@ async def _resolve_audio(
     client: httpx.AsyncClient,
     query_en: str,
     query_ru: str,
+    fallback_answer: str = "",
 ) -> tuple[bytes, str] | None:
-    queries = [q for q in (query_ru, query_en) if q]
+    queries: list[str] = []
+    for q in (query_ru, query_en, fallback_answer):
+        if q and q not in queries:
+            queries.append(q)
     for q in queries:
         countries = ["RU", "US"] if _has_cyrillic(q) else ["US"]
         if "US" not in countries:
@@ -472,9 +497,7 @@ async def _resolve_audio(
             if result is not None:
                 return result
 
-    for q in (query_en, query_ru):
-        if not q:
-            continue
+    for q in queries:
         commons_urls = await _search_wikimedia_commons(
             client, q, {"audio/ogg", "audio/mpeg"}, is_image=False
         )
@@ -490,8 +513,12 @@ async def _resolve_video(
     client: httpx.AsyncClient,
     query_en: str,
     query_ru: str,
+    fallback_answer: str = "",
 ) -> tuple[bytes, str] | None:
-    queries = [q for q in (query_en, query_ru) if q]
+    queries: list[str] = []
+    for q in (query_en, query_ru, fallback_answer):
+        if q and q not in queries:
+            queries.append(q)
     for q in queries:
         itunes_urls = await _search_itunes(
             client, q, media="musicVideo", entity="musicVideo", countries=["US", "RU"]
@@ -576,7 +603,8 @@ async def resolve_question_media(question: QuestionItem) -> None:
 
     query_en = (question.media_query_en or "").strip()
     query_ru = (question.media_query_ru or "").strip()
-    if not query_en and not query_ru:
+    fallback_answer = (question.answer or "").strip()
+    if not query_en and not query_ru and not fallback_answer:
         _apply_graceful_degradation(question)
         return
 
@@ -589,11 +617,17 @@ async def resolve_question_media(question: QuestionItem) -> None:
             headers=headers, timeout=timeout, follow_redirects=True
         ) as client:
             if question.media_kind == "image":
-                resolved = await _resolve_image(client, query_en, query_ru)
+                resolved = await _resolve_image(
+                    client, query_en, query_ru, fallback_answer=fallback_answer
+                )
             elif question.media_kind == "audio_clip":
-                resolved = await _resolve_audio(client, query_en, query_ru)
+                resolved = await _resolve_audio(
+                    client, query_en, query_ru, fallback_answer=fallback_answer
+                )
             elif question.media_kind == "muted_video":
-                resolved = await _resolve_video(client, query_en, query_ru)
+                resolved = await _resolve_video(
+                    client, query_en, query_ru, fallback_answer=fallback_answer
+                )
     except Exception as exc:
         logger.warning("Media resolution failed for %s: %s", question.id, exc)
         resolved = None

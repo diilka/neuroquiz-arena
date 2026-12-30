@@ -655,7 +655,7 @@ export function FinalAndSummaryView({
           {isHost ? (
             <button
               type="button"
-              onClick={() => onAction({ type: "next_phase" })}
+              onClick={() => onAction({ type: "return_to_lobby" })}
               className="inline-flex min-h-[50px] items-center gap-2 rounded-xl bg-[#F5B841] px-6 py-2.5 text-base font-extrabold text-[#05070E] shadow-[0_0_24px_rgba(245,184,65,0.3)] transition hover:brightness-105 active:scale-[0.985]"
             >
               <RotateCcw className="h-5 w-5" />

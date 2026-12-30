@@ -98,6 +98,16 @@ export interface GamePack {
   final_themes: FinalThemeItem[];
 }
 
+export interface AuthUser {
+  user_id: string;
+  username: string;
+}
+
+export interface CustomThemeSpec {
+  title: string;
+  format: string;
+}
+
 export interface PackGenerateRequest {
   topic_prompt: string;
   difficulty: "easy" | "medium" | "hard";
@@ -109,6 +119,8 @@ export interface PackGenerateRequest {
   server_pin: string;
   include_multimedia: boolean;
   sigame_fun_mode: boolean;
+  media_per_round: number;
+  custom_themes: CustomThemeSpec[];
 }
 
 export interface GenerationProgress {
@@ -305,6 +317,8 @@ export interface SavedThemeEntry {
   questions_count: number;
   has_multimedia: boolean;
   created_at: number;
+  owner_id?: string;
+  owner_name?: string;
 }
 
 export interface SavedPackSummary {
@@ -316,6 +330,53 @@ export interface SavedPackSummary {
   themes_count: number;
   questions_count: number;
   theme_titles: string[];
+  owner_id?: string;
+  owner_name?: string;
+}
+
+export interface SiBrowserPackSummary {
+  id: number;
+  title: string;
+  authors?: string;
+  tags?: string;
+  difficulty?: number | string;
+  rounds_count?: number;
+  themes_count?: number;
+  questions_count?: number;
+  downloads?: number;
+  rating?: number;
+  published_at?: string;
+}
+
+export interface SiBrowserThemePreview {
+  theme_key: string;
+  title: string;
+  questions_count: number;
+  has_multimedia: boolean;
+  round_index?: number;
+}
+
+export interface SiBrowserRoundPreview {
+  round_number: number;
+  title: string;
+  themes: SiBrowserThemePreview[];
+}
+
+export interface SiBrowserPackPreview {
+  package_id: number;
+  title: string;
+  authors?: string;
+  tags?: string;
+  rounds: SiBrowserRoundPreview[];
+  total_themes: number;
+  total_questions: number;
+}
+
+export interface SiBrowserImportRequest {
+  package_id: number;
+  selected_theme_keys?: string[];
+  split_size?: number;
+  title?: string;
 }
 
 export interface AssemblePackRequest {
@@ -375,6 +436,7 @@ export type ClientWsAction =
   | { type: "team_chat"; text: string; is_suggestion?: boolean }
   | { type: "toggle_pause" }
   | { type: "next_phase" }
+  | { type: "return_to_lobby" }
   | { type: "host_skip_question" }
   | { type: "host_override_score"; team_id: string; score: number }
   | { type: "host_move_player"; player_id: string; team_id: string | null }

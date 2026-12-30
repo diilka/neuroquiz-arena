@@ -49,6 +49,8 @@ def _pack_to_summary(
     pack: GamePack,
     saved_at: float,
     model_id: str = "",
+    owner_id: str = "",
+    owner_name: str = "",
 ) -> SavedPackSummary:
     theme_titles = [t.title for r in pack.rounds for t in r.themes]
     questions_count = sum(len(t.questions) for r in pack.rounds for t in r.themes)
@@ -61,10 +63,17 @@ def _pack_to_summary(
         themes_count=len(theme_titles),
         questions_count=questions_count,
         theme_titles=theme_titles,
+        owner_id=owner_id,
+        owner_name=owner_name,
     )
 
 
-def save_pack_to_history(pack: GamePack, model_id: str = "") -> SavedPackSummary:
+def save_pack_to_history(
+    pack: GamePack,
+    model_id: str = "",
+    owner_id: str = "",
+    owner_name: str = "",
+) -> SavedPackSummary:
     """Persist a clean copy of a GamePack to disk and return its summary."""
     history_dir = _ensure_history_dir()
     clean_pack = _reset_pack_progress(pack)
@@ -75,6 +84,8 @@ def save_pack_to_history(pack: GamePack, model_id: str = "") -> SavedPackSummary
     payload = {
         "saved_at": saved_at,
         "model_id": model_id,
+        "owner_id": owner_id,
+        "owner_name": owner_name,
         "pack": clean_pack.model_dump(mode="json"),
     }
     target_path = history_dir / f"{safe_id}.json"
@@ -84,38 +95,61 @@ def save_pack_to_history(pack: GamePack, model_id: str = "") -> SavedPackSummary
         encoding="utf-8",
     )
     tmp_path.replace(target_path)
-    return _pack_to_summary(clean_pack, saved_at=saved_at, model_id=model_id)
+    return _pack_to_summary(
+        clean_pack,
+        saved_at=saved_at,
+        model_id=model_id,
+        owner_id=owner_id,
+        owner_name=owner_name,
+    )
 
 
-def _read_history_records() -> list[tuple[float, str, GamePack]]:
+def _read_history_records() -> list[tuple[float, str, str, str, GamePack]]:
     history_dir = _ensure_history_dir()
-    records: list[tuple[float, str, GamePack]] = []
+    records: list[tuple[float, str, str, str, GamePack]] = []
     for path in history_dir.glob("*.json"):
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
             saved_at = float(raw.get("saved_at") or path.stat().st_mtime)
             model_id = str(raw.get("model_id") or "")
+            owner_id = str(raw.get("owner_id") or "")
+            owner_name = str(raw.get("owner_name") or "")
             pack = GamePack.model_validate(raw["pack"])
-            records.append((saved_at, model_id, pack))
+            records.append((saved_at, model_id, owner_id, owner_name, pack))
         except Exception as exc:
             logger.warning("Skipping invalid pack history file %s: %s", path.name, exc)
     records.sort(key=lambda item: item[0], reverse=True)
     return records
 
 
-def list_saved_packs() -> list[SavedPackSummary]:
-    """List all saved packs ordered from newest to oldest."""
+def list_saved_packs(owner_id: str | None = None) -> list[SavedPackSummary]:
+    """List all saved packs ordered from newest to oldest, optionally filtered by owner_id."""
+    if owner_id is not None and not owner_id:
+        return []
     return [
-        _pack_to_summary(pack, saved_at=saved_at, model_id=model_id)
-        for saved_at, model_id, pack in _read_history_records()
+        _pack_to_summary(
+            pack,
+            saved_at=saved_at,
+            model_id=model_id,
+            owner_id=p_owner_id,
+            owner_name=p_owner_name,
+        )
+        for saved_at, model_id, p_owner_id, p_owner_name, pack in _read_history_records()
+        if owner_id is None or p_owner_id == owner_id
     ]
 
 
-def list_saved_themes(query: str = "") -> list[SavedThemeEntry]:
-    """Extract all themes from saved packs, optionally filtered by query."""
+def list_saved_themes(
+    query: str = "", owner_id: str | None = None
+) -> list[SavedThemeEntry]:
+    """Extract all themes from saved packs, optionally filtered by query and owner_id."""
+    if owner_id is not None and not owner_id:
+        return []
     q_norm = query.strip().lower()
     entries: list[SavedThemeEntry] = []
-    for saved_at, _model_id, pack in _read_history_records():
+    for saved_at, _model_id, p_owner_id, p_owner_name, pack in _read_history_records():
+        if owner_id is not None and p_owner_id != owner_id:
+            continue
         for r_idx, rnd in enumerate(pack.rounds):
             for t_idx, theme in enumerate(rnd.themes):
                 if q_norm and (
@@ -134,6 +168,8 @@ def list_saved_themes(query: str = "") -> list[SavedThemeEntry]:
                             q.media_kind != "none" for q in theme.questions
                         ),
                         created_at=saved_at,
+                        owner_id=p_owner_id,
+                        owner_name=p_owner_name,
                     )
                 )
     return entries
@@ -155,18 +191,33 @@ def load_pack_from_history(pack_id: str) -> GamePack | None:
         return None
 
 
-def delete_pack_from_history(pack_id: str) -> bool:
-    """Delete a saved pack file from disk."""
+def delete_pack_from_history(
+    pack_id: str, requester_user_id: str | None = None
+) -> bool:
+    """Delete a saved pack file from disk, enforcing owner_id if present."""
     history_dir = _ensure_history_dir()
     safe_id = _safe_pack_id(pack_id)
     path = history_dir / f"{safe_id}.json"
     if not path.is_file():
         return False
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        owner_id = str(raw.get("owner_id") or "")
+        if owner_id and requester_user_id != owner_id:
+            raise PermissionError("Удалить этот пак может только его владелец.")
+    except PermissionError:
+        raise
+    except Exception:
+        pass
     path.unlink()
     return True
 
 
-def assemble_pack_from_themes(req: AssemblePackRequest) -> GamePack:
+def assemble_pack_from_themes(
+    req: AssemblePackRequest,
+    owner_id: str = "",
+    owner_name: str = "",
+) -> GamePack:
     """Assemble a fresh GamePack from selected saved theme_keys and save it."""
     if not req.theme_keys:
         raise ValueError("Не выбрано ни одной темы для сборки пака.")
@@ -256,5 +307,10 @@ def assemble_pack_from_themes(req: AssemblePackRequest) -> GamePack:
         rounds=rounds,
         final_themes=final_themes,
     )
-    save_pack_to_history(assembled, model_id="assembled")
+    save_pack_to_history(
+        assembled,
+        model_id="assembled",
+        owner_id=owner_id,
+        owner_name=owner_name,
+    )
     return assembled

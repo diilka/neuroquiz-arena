@@ -44,10 +44,43 @@ _DIFFICULTY_DESCRIPTIONS = {
 }
 
 
-def _build_planning_prompts(req: PackGenerateRequest) -> tuple[str, str]:
+def _build_planning_prompts(
+    req: PackGenerateRequest,
+    remaining_count: int | None = None,
+    custom_theme_titles: list[str] | None = None,
+) -> tuple[str, str]:
     """Build system and user prompts for Phase 1 (pack structure & final round)."""
     total_themes = req.rounds_count * req.themes_per_round
     difficulty_desc = _DIFFICULTY_DESCRIPTIONS.get(req.difficulty, _DIFFICULTY_DESCRIPTIONS["medium"])
+    existing_titles = [t for t in (custom_theme_titles or []) if t.strip()]
+
+    if remaining_count is not None and remaining_count == 0:
+        system_prompt = (
+            "Ты — легендарный редактор и автор паков для SIGame (Своя игра). "
+            "Пользователь уже выбрал все темы раундов. Тебе нужно придумать яркое название пака и ровно "
+            f"{FINAL_THEME_COUNT} разнообразных финальных тем.\n"
+            "Верни СТРОГО валидный JSON-объект следующей структуры:\n"
+            "{\n"
+            '  "title": "Яркое название пака",\n'
+            '  "final_themes": [\n'
+            "    {\n"
+            '      "title": "Название финальной темы",\n'
+            '      "question_text": "Красивый финальный вопрос с раскруткой",\n'
+            '      "answer": "Точный ответ",\n'
+            '      "accepted_answers": ["вариант 1", "вариант 2", "вариант 3"],\n'
+            '      "comment": "Интересный факт или пояснение к ответу"\n'
+            "    }\n"
+            "  ]\n"
+            "}\n"
+            f"- Ровно {FINAL_THEME_COUNT} тем в final_themes, соответствующих тематике и тональности пака.\n"
+            "- Никаких пояснений вне JSON."
+        )
+        user_prompt = (
+            f"Пожелания к тематике пака: {req.topic_prompt}\n"
+            f"Выбранные пользователем темы: {', '.join(existing_titles)}\n"
+            f"Сложность: {difficulty_desc}"
+        )
+        return system_prompt, user_prompt
 
     fun_instructions = ""
     if req.sigame_fun_mode and req.include_multimedia:
@@ -66,6 +99,17 @@ def _build_planning_prompts(req: PackGenerateRequest) -> tuple[str, str]:
             "- Можешь добавить 1–2 темы с эмодзи-ребусами (emoji_rebus), кривыми переводами (bad_translation) или каламбурами, "
             "но ТОЛЬКО если они 100% соответствуют теме запроса пользователя, а остальные темы делай классическими с раскруткой.\n"
         )
+
+    themes_count_instruction = (
+        f"- Ровно {req.rounds_count} раунд(а/ов), в каждом ровно {req.themes_per_round} уникальных тем (всего {total_themes} тем).\n"
+    )
+    existing_note = ""
+    if remaining_count is not None and remaining_count > 0 and existing_titles:
+        themes_count_instruction = (
+            f"- Сгенерируй ТОЛЬКО {remaining_count} недостающих тем (помести их в rounds[0].themes списком длины {remaining_count}).\n"
+            "- НЕ дублируй уже выбранные пользователем темы!\n"
+        )
+        existing_note = f"\nУже выбранные пользователем темы (не повторять): {', '.join(existing_titles)}"
 
     system_prompt = (
         "Ты — легендарный редактор и автор паков для SIGame (Своя игра). "
@@ -108,7 +152,7 @@ def _build_planning_prompts(req: PackGenerateRequest) -> tuple[str, str]:
         "   - Поле answer — строго короткий, конкретный, однозначный ответ (1–5 слов: имя, название, термин, фраза). "
         "ЗАПРЕЩЕНЫ обрывки-шаблоны («Он же — ... в исполнении...»), размытые описания («Уставший кот») и скобки с переводом внутри answer (пиши «Наследники» в answer, а «Succession» — в accepted_answers).\n"
         "   - Проверяй факты: не путай персонажей и сериалы (например, Мейв — из «Полового воспитания» / Sex Education, а не из Sex Lives of College Girls), не выдумывай несуществующие треки или мемы.\n"
-        f"- Ровно {req.rounds_count} раунд(а/ов), в каждом ровно {req.themes_per_round} уникальных тем (всего {total_themes} тем).\n"
+        f"{themes_count_instruction}"
         f"- Ровно {FINAL_THEME_COUNT} разнообразных тем в final_themes.\n"
         "- Темы не должны повторяться между раундами.\n"
         f"{fun_instructions}"
@@ -120,6 +164,7 @@ def _build_planning_prompts(req: PackGenerateRequest) -> tuple[str, str]:
         f"Сложность: {difficulty_desc}\n"
         f"Мультимедиа: {'включено' if req.include_multimedia else 'отключено (только текст)'}\n"
         f"SIGame Fun Mode: {'включён' if req.sigame_fun_mode else 'классический стиль'}"
+        f"{existing_note}"
     )
     return system_prompt, user_prompt
 
@@ -130,9 +175,24 @@ def _build_theme_prompts(
     theme_title: str,
     theme_desc: str,
     style_hint: str,
+    target_media_count: int | None = None,
 ) -> tuple[str, str]:
     """Build system and user prompts for Phase 2 (5 questions for one theme)."""
     difficulty_desc = _DIFFICULTY_DESCRIPTIONS.get(req.difficulty, _DIFFICULTY_DESCRIPTIONS["medium"])
+
+    quota_instruction = ""
+    if req.include_multimedia and target_media_count is not None:
+        if target_media_count > 0:
+            quota_instruction = (
+                f"ОБЯЗАТЕЛЬНАЯ КВОТА МУЛЬТИМЕДИА В ЭТОЙ ТЕМЕ: ровно {target_media_count} из 5 вопросов ДОЛЖНЫ иметь media_kind != 'none' "
+                "(используй 'audio_clip', 'muted_video' или 'image' с реальными проверяемыми запросами в iTunes / Википедии!). "
+                f"Остальные {5 - target_media_count} вопросов — с media_kind='none'.\n"
+            )
+        else:
+            quota_instruction = (
+                "ОБЯЗАТЕЛЬНАЯ КВОТА МУЛЬТИМЕДИА В ЭТОЙ ТЕМЕ: 0 вопросов с медиа — "
+                "для ВСЕХ 5 вопросов ставь media_kind='none'.\n"
+            )
 
     if req.include_multimedia:
         media_rules = (
@@ -183,7 +243,8 @@ def _build_theme_prompts(
         "- accepted_answers: 3-6 вариантов написания ответа (включая русскую транслитерацию названия, перевод, фамилию без имени).\n"
         "- rejected_answers: 1-3 частых неправильных ответа или похожих сбивки.\n"
         "- comment: короткий увлекательный или остроумный факт после ответа.\n"
-        f"{media_rules}\n"
+        f"{media_rules}"
+        f"{quota_instruction}\n"
         "Верни СТРОГО валидный JSON:\n"
         "{\n"
         '  "questions": [\n'
@@ -393,25 +454,93 @@ def _build_question_item(
     )
 
 
+_MEDIA_PRIORITY_HINTS = {"audio_apozh", "audio_hits", "muted_clips", "image_visual"}
+
+
+def _allocate_round_media_quotas(
+    round_themes: list[dict[str, str]],
+    media_per_round: int,
+    include_multimedia: bool,
+) -> list[int]:
+    """Distribute target_media_count across themes in a round, prioritizing media-oriented themes."""
+    num_themes = len(round_themes)
+    if num_themes == 0:
+        return []
+    if not include_multimedia or media_per_round <= 0:
+        return [0] * num_themes
+
+    target_media = min(max(0, media_per_round), num_themes * 5)
+    base = target_media // num_themes
+    rem = target_media % num_themes
+    quotas = [min(5, base)] * num_themes
+
+    priority_order = sorted(
+        range(num_themes),
+        key=lambda idx: (
+            0 if round_themes[idx].get("style_hint") in _MEDIA_PRIORITY_HINTS else 1,
+            idx,
+        ),
+    )
+    for idx in priority_order[:rem]:
+        if quotas[idx] < 5:
+            quotas[idx] += 1
+    return quotas
+
+
 def _normalize_plan(
     raw_plan: dict[str, Any],
     req: PackGenerateRequest,
 ) -> tuple[str, list[list[dict[str, str]]], list[FinalThemeItem]]:
-    """Normalize Phase 1 output to exact round/theme/final counts."""
+    """Normalize Phase 1 output to exact round/theme/final counts, merging custom_themes."""
     pack_title = str(raw_plan.get("title") or "НейроПак Своей Игры").strip()
+    total_topics = req.rounds_count * req.themes_per_round
+
+    custom_items: list[dict[str, str]] = []
+    for spec in req.custom_themes:
+        title = (spec.title or "").strip()
+        if not title:
+            continue
+        fmt = (spec.format or "auto").strip()
+        style_hint = fmt if fmt and fmt != "auto" else "normal"
+        custom_items.append(
+            {"title": title, "description": "", "style_hint": style_hint}
+        )
+        if len(custom_items) >= total_topics:
+            break
 
     raw_rounds = raw_plan.get("rounds") or []
-    planned_rounds: list[list[dict[str, str]]] = []
-    for r_idx in range(req.rounds_count):
-        raw_round = raw_rounds[r_idx] if r_idx < len(raw_rounds) and isinstance(raw_rounds[r_idx], dict) else {}
+    ai_items: list[dict[str, str]] = []
+    for raw_round in raw_rounds:
+        if not isinstance(raw_round, dict):
+            continue
         raw_themes = raw_round.get("themes") if isinstance(raw_round.get("themes"), list) else []
-        round_themes: list[dict[str, str]] = []
-        for t_idx in range(req.themes_per_round):
-            raw_t = raw_themes[t_idx] if t_idx < len(raw_themes) and isinstance(raw_themes[t_idx], dict) else {}
-            title = str(raw_t.get("title") or f"Тема {r_idx + 1}.{t_idx + 1}").strip()
+        for raw_t in raw_themes:
+            if not isinstance(raw_t, dict):
+                continue
+            title = str(raw_t.get("title") or "").strip()
+            if not title:
+                continue
             desc = str(raw_t.get("description") or "").strip()
             hint = str(raw_t.get("style_hint") or "normal").strip()
-            round_themes.append({"title": title, "description": desc, "style_hint": hint})
+            ai_items.append({"title": title, "description": desc, "style_hint": hint})
+
+    combined: list[dict[str, str]] = list(custom_items) + ai_items
+    planned_rounds: list[list[dict[str, str]]] = []
+    idx = 0
+    for r_idx in range(req.rounds_count):
+        round_themes: list[dict[str, str]] = []
+        for t_idx in range(req.themes_per_round):
+            if idx < len(combined):
+                round_themes.append(combined[idx])
+                idx += 1
+            else:
+                round_themes.append(
+                    {
+                        "title": f"Тема {r_idx + 1}.{t_idx + 1}",
+                        "description": "",
+                        "style_hint": "normal",
+                    }
+                )
         planned_rounds.append(round_themes)
 
     raw_finals = raw_plan.get("final_themes") or []
@@ -464,7 +593,16 @@ async def generate_sigame_pack(
                 total_topics=total_topics,
             )
         )
-        plan_sys, plan_usr = _build_planning_prompts(req)
+        custom_titles = [
+            spec.title.strip() for spec in req.custom_themes if spec.title.strip()
+        ][:total_topics]
+        remaining_count = max(0, total_topics - len(custom_titles)) if custom_titles else None
+
+        plan_sys, plan_usr = _build_planning_prompts(
+            req,
+            remaining_count=remaining_count,
+            custom_theme_titles=custom_titles or None,
+        )
         raw_plan = await client.chat_json(
             model_id=req.model_id,
             system_prompt=plan_sys,
@@ -504,6 +642,7 @@ async def generate_sigame_pack(
             round_number: int,
             theme_idx: int,
             theme_meta: dict[str, str],
+            target_media_count: int,
         ) -> ThemeItem:
             nonlocal completed_topics
             async with sem:
@@ -513,6 +652,7 @@ async def generate_sigame_pack(
                     theme_title=theme_meta["title"],
                     theme_desc=theme_meta["description"],
                     style_hint=theme_meta["style_hint"],
+                    target_media_count=target_media_count,
                 )
                 raw_theme = await client.chat_json(
                     model_id=req.model_id,
@@ -567,8 +707,15 @@ async def generate_sigame_pack(
         round_tasks: list[list[asyncio.Task[ThemeItem]]] = []
         for r_idx, round_themes in enumerate(planned_rounds):
             r_num = r_idx + 1
+            quotas = _allocate_round_media_quotas(
+                round_themes,
+                media_per_round=req.media_per_round,
+                include_multimedia=req.include_multimedia,
+            )
             tasks = [
-                asyncio.create_task(generate_one_theme(r_num, t_idx, t_meta))
+                asyncio.create_task(
+                    generate_one_theme(r_num, t_idx, t_meta, quotas[t_idx])
+                )
                 for t_idx, t_meta in enumerate(round_themes)
             ]
             round_tasks.append(tasks)

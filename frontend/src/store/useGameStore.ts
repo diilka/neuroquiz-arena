@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { toast } from "sonner";
 import type {
   AssemblePackRequest,
+  AuthUser,
   ClientWsAction,
   GamePack,
   HostMode,
@@ -11,11 +12,15 @@ import type {
   SavedPackSummary,
   SavedThemeEntry,
   ServerWsMessage,
+  SiBrowserImportRequest,
+  SiBrowserPackPreview,
+  SiBrowserPackSummary,
 } from "../types/game";
 import { soundEngine } from "../utils/soundEngine";
 
 const STORAGE_KEY = "svoya_igra_session_v1";
 const AUDIO_STORAGE_KEY = "svoya_igra_audio_v1";
+const AUTH_STORAGE_KEY = "svoya_igra_auth_v1";
 
 interface SavedSession {
   roomCode: string;
@@ -26,6 +31,11 @@ interface SavedSession {
 interface SavedAudio {
   muted: boolean;
   volume: number;
+}
+
+interface SavedAuth {
+  token: string;
+  user: AuthUser | null;
 }
 
 function readSavedSession(): SavedSession | null {
@@ -83,6 +93,35 @@ function saveAudio(audio: SavedAudio): void {
   }
 }
 
+function readSavedAuth(): SavedAuth | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedAuth>;
+    if (parsed.token) {
+      return {
+        token: parsed.token,
+        user: parsed.user ?? null,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveAuth(auth: SavedAuth | null): void {
+  try {
+    if (!auth) {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } else {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
+    }
+  } catch {
+    // Ignore
+  }
+}
+
 function readUrlParams(): { room: string | null; inv: string | null } {
   if (typeof window === "undefined") return { room: null, inv: null };
   const params = new URLSearchParams(window.location.search);
@@ -126,12 +165,23 @@ interface GameStoreState {
   savedPacks: SavedPackSummary[];
   savedThemes: SavedThemeEntry[];
   historyLoading: boolean;
+  authUser: AuthUser | null;
+  authToken: string | null;
+  siPacks: SiBrowserPackSummary[];
+  siLoading: boolean;
+  siPreview: SiBrowserPackPreview | null;
+  siPreviewLoading: boolean;
 
   setDraftAnswer: (text: string) => void;
   setMuted: (muted: boolean) => void;
   setVolume: (volume: number) => void;
   clearError: () => void;
   initFromStorageAndUrl: () => void;
+
+  initAuth: () => Promise<void>;
+  registerUser: (username: string, password: string) => Promise<void>;
+  loginUser: (username: string, password: string) => Promise<void>;
+  logoutUser: () => void;
 
   createRoom: (params: CreateRoomParams) => Promise<void>;
   joinRoom: (params: JoinRoomParams) => Promise<void>;
@@ -141,10 +191,15 @@ interface GameStoreState {
   importPack: (json: GamePack | string) => Promise<void>;
   exportPack: () => Promise<GamePack | null>;
   fetchModels: (query?: string) => Promise<ModelInfo[]>;
-  fetchPackHistory: (query?: string) => Promise<void>;
+  fetchPackHistory: (query?: string, scope?: "mine" | "all") => Promise<void>;
   loadPackFromHistory: (packId: string) => Promise<void>;
   assemblePackFromThemes: (req: AssemblePackRequest) => Promise<void>;
   deleteSavedPack: (packId: string) => Promise<void>;
+  searchSiBrowser: (query?: string, page?: number) => Promise<void>;
+  inspectSiBrowserPack: (packageId: number) => Promise<void>;
+  clearSiPreview: () => void;
+  importFromSiBrowser: (req: SiBrowserImportRequest) => Promise<void>;
+  importSiqFile: (file: File) => Promise<void>;
   leaveRoom: () => void;
 
   sendAction: (action: ClientWsAction) => void;
@@ -201,8 +256,14 @@ soundEngine.setVolume(initialAudio.volume);
 
 const urlInit = readUrlParams();
 const savedInit = readSavedSession();
+const savedAuthInit = readSavedAuth();
 
 export const useGameStore = create<GameStoreState>((set, get) => {
+  const authHeaders = (): Record<string, string> => {
+    const token = get().authToken;
+    return token ? { "X-User-Token": token } : {};
+  };
+
   const connectWebSocket = (roomCode: string, sessionToken: string) => {
     closeSocket();
     intentionalClose = false;
@@ -317,6 +378,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     savedPacks: [],
     savedThemes: [],
     historyLoading: false,
+    authUser: savedAuthInit?.user ?? null,
+    authToken: savedAuthInit?.token ?? null,
+    siPacks: [],
+    siLoading: false,
+    siPreview: null,
+    siPreviewLoading: false,
 
     setDraftAnswer: (text) => set({ draftAnswer: text }),
 
@@ -335,7 +402,104 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     clearError: () => set({ error: null }),
 
+    initAuth: async () => {
+      const saved = readSavedAuth();
+      if (!saved?.token) {
+        set({ authToken: null, authUser: null });
+        return;
+      }
+      set({ authToken: saved.token, authUser: saved.user });
+      try {
+        const res = await fetch("/api/auth/me", {
+          headers: { "X-User-Token": saved.token },
+        });
+        if (!res.ok) {
+          saveAuth(null);
+          set({ authToken: null, authUser: null });
+          return;
+        }
+        const data = (await res.json()) as {
+          user?: AuthUser;
+          user_id?: string;
+          username?: string;
+        };
+        const user: AuthUser | null = data.user
+          ? data.user
+          : data.user_id && data.username
+            ? { user_id: data.user_id, username: data.username }
+            : null;
+        if (user) {
+          saveAuth({ token: saved.token, user });
+          set({ authUser: user });
+        }
+      } catch {
+        // Keep cached auth on transient network error
+      }
+    },
+
+    registerUser: async (username, password) => {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+      if (!res.ok) {
+        throw new Error(await parseError(res));
+      }
+      const data = (await res.json()) as {
+        token: string;
+        user?: AuthUser;
+        user_id?: string;
+        username?: string;
+      };
+      const user: AuthUser = data.user ?? {
+        user_id: data.user_id ?? "",
+        username: data.username ?? username.trim(),
+      };
+      saveAuth({ token: data.token, user });
+      set({ authToken: data.token, authUser: user });
+      toast.success(`Аккаунт @${user.username} создан!`);
+    },
+
+    loginUser: async (username, password) => {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+      if (!res.ok) {
+        throw new Error(await parseError(res));
+      }
+      const data = (await res.json()) as {
+        token: string;
+        user?: AuthUser;
+        user_id?: string;
+        username?: string;
+      };
+      const user: AuthUser = data.user ?? {
+        user_id: data.user_id ?? "",
+        username: data.username ?? username.trim(),
+      };
+      saveAuth({ token: data.token, user });
+      set({ authToken: data.token, authUser: user });
+      toast.success(`Добро пожаловать, @${user.username}!`);
+    },
+
+    logoutUser: () => {
+      const token = get().authToken;
+      if (token) {
+        void fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { "X-User-Token": token },
+        }).catch(() => {});
+      }
+      saveAuth(null);
+      set({ authToken: null, authUser: null });
+      toast.info("Вы вышли из аккаунта");
+    },
+
     initFromStorageAndUrl: () => {
+      void get().initAuth();
       const { room, inv } = readUrlParams();
       const saved = readSavedSession();
 
@@ -517,6 +681,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${sessionToken}`,
+              ...authHeaders(),
             },
             body: JSON.stringify(req),
           },
@@ -576,6 +741,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${sessionToken}`,
+              ...authHeaders(),
             },
             body: JSON.stringify(payload),
           },
@@ -648,11 +814,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
     },
 
-    fetchPackHistory: async (query) => {
+    fetchPackHistory: async (query, scope) => {
       set({ historyLoading: true });
       try {
-        const q = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-        const res = await fetch(`/api/packs/history${q}`);
+        const params = new URLSearchParams();
+        if (query?.trim()) params.set("q", query.trim());
+        if (scope) params.set("scope", scope);
+        const qs = params.toString();
+        const res = await fetch(`/api/packs/history${qs ? `?${qs}` : ""}`, {
+          headers: authHeaders(),
+        });
         if (!res.ok) {
           throw new Error(await parseError(res));
         }
@@ -686,6 +857,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             method: "POST",
             headers: {
               Authorization: `Bearer ${sessionToken}`,
+              ...authHeaders(),
             },
           },
         );
@@ -717,6 +889,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${sessionToken}`,
+              ...authHeaders(),
             },
             body: JSON.stringify(req),
           },
@@ -740,13 +913,17 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     deleteSavedPack: async (packId) => {
       const { sessionToken } = get();
       try {
+        const headers: Record<string, string> = {
+          ...authHeaders(),
+        };
+        if (sessionToken) {
+          headers.Authorization = `Bearer ${sessionToken}`;
+        }
         const res = await fetch(
           `/api/packs/history/${encodeURIComponent(packId)}`,
           {
             method: "DELETE",
-            headers: sessionToken
-              ? { Authorization: `Bearer ${sessionToken}` }
-              : undefined,
+            headers: Object.keys(headers).length > 0 ? headers : undefined,
           },
         );
         if (!res.ok) {
@@ -761,6 +938,119 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         const message =
           err instanceof Error ? err.message : "Не удалось удалить пак";
         toast.error(message);
+      }
+    },
+
+    searchSiBrowser: async (query = "", page = 1) => {
+      set({ siLoading: true });
+      try {
+        const params = new URLSearchParams();
+        if (query.trim()) params.set("q", query.trim());
+        params.set("page", String(page));
+        const res = await fetch(`/api/sibrowser/search?${params.toString()}`);
+        if (!res.ok) {
+          throw new Error(await parseError(res));
+        }
+        const data = (await res.json()) as
+          | { packs?: SiBrowserPackSummary[]; items?: SiBrowserPackSummary[] }
+          | SiBrowserPackSummary[];
+        const list = Array.isArray(data)
+          ? data
+          : data.packs ?? data.items ?? [];
+        set({ siPacks: list, siLoading: false });
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Не удалось выполнить поиск на SIBrowser";
+        set({ siLoading: false });
+        toast.error(message);
+      }
+    },
+
+    inspectSiBrowserPack: async (packageId) => {
+      set({ siPreviewLoading: true });
+      try {
+        const res = await fetch(`/api/sibrowser/package/${packageId}`);
+        if (!res.ok) {
+          throw new Error(await parseError(res));
+        }
+        const preview = (await res.json()) as SiBrowserPackPreview;
+        set({ siPreview: preview, siPreviewLoading: false });
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Не удалось загрузить структуру пака";
+        set({ siPreviewLoading: false });
+        toast.error(message);
+      }
+    },
+
+    clearSiPreview: () => set({ siPreview: null }),
+
+    importFromSiBrowser: async (req) => {
+      const { roomCode, sessionToken } = get();
+      if (!roomCode || !sessionToken) return;
+      set({ isLoading: true, error: null });
+      try {
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(roomCode)}/pack/from-sibrowser`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${sessionToken}`,
+              ...authHeaders(),
+            },
+            body: JSON.stringify(req),
+          },
+        );
+        if (!res.ok) {
+          throw new Error(await parseError(res));
+        }
+        set({ isLoading: false, siPreview: null });
+        toast.success("Пак с SIBrowser загружен в игру!");
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Ошибка импорта пака с SIBrowser";
+        set({ isLoading: false, error: message });
+        toast.error(message);
+        throw err;
+      }
+    },
+
+    importSiqFile: async (file) => {
+      const { roomCode, sessionToken } = get();
+      if (!roomCode || !sessionToken) return;
+      set({ isLoading: true, error: null });
+      try {
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(roomCode)}/pack/import-siq`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "X-Filename": encodeURIComponent(file.name),
+              Authorization: `Bearer ${sessionToken}`,
+              ...authHeaders(),
+            },
+            body: file,
+          },
+        );
+        if (!res.ok) {
+          throw new Error(await parseError(res));
+        }
+        set({ isLoading: false });
+        toast.success(`.siq файл «${file.name}» загружен в игру!`);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Ошибка импорта .siq файла";
+        set({ isLoading: false, error: message });
+        toast.error(message);
+        throw err;
       }
     },
 

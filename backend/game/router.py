@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import logging
 from typing import Any
 
@@ -11,12 +12,18 @@ from fastapi import (
     Header,
     HTTPException,
     Query,
+    Request,
     WebSocket,
     WebSocketDisconnect,
     status,
 )
 from pydantic import BaseModel
 
+from backend.auth import (
+    login_user,
+    register_user,
+    verify_user_token,
+)
 from backend.config import SecretKey, settings
 from backend.game.manager import room_manager
 from backend.game.room import create_demo_pack
@@ -29,6 +36,15 @@ from backend.packs_store import (
     save_pack_to_history,
 )
 from backend.schemas import AssemblePackRequest, GamePack, PackGenerateRequest
+from backend.sibrowser import (
+    SiBrowserImportRequest,
+    SiqUploadRequest,
+    build_pack_from_siq,
+    inspect_sibrowser_pack,
+    load_or_download_sibrowser_pack,
+    parse_siq_bytes,
+    search_sibrowser,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +72,48 @@ class JoinRoomRequest(BaseModel):
 
 class ByokRequest(BaseModel):
     api_key: str = ""
+
+
+class AuthCredentialsRequest(BaseModel):
+    username: str
+    password: str
+
+
+@api_router.post("/auth/register")
+async def auth_register(req: AuthCredentialsRequest) -> dict[str, Any]:
+    """Register a new user account and return an HMAC-signed token."""
+    try:
+        token, user = register_user(req.username, req.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "token": token,
+        "user": {"user_id": user.user_id, "username": user.username},
+    }
+
+
+@api_router.post("/auth/login")
+async def auth_login(req: AuthCredentialsRequest) -> dict[str, Any]:
+    """Authenticate an existing user and return an HMAC-signed token."""
+    try:
+        token, user = login_user(req.username, req.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    return {
+        "token": token,
+        "user": {"user_id": user.user_id, "username": user.username},
+    }
+
+
+@api_router.get("/auth/me")
+async def auth_me(
+    x_user_token: str = Header(default="", alias="X-User-Token"),
+) -> dict[str, Any]:
+    """Return the currently authenticated user or null."""
+    user = verify_user_token(x_user_token)
+    if not user:
+        return {"user": None}
+    return {"user": {"user_id": user.user_id, "username": user.username}}
 
 
 @api_router.get("/models")
@@ -190,6 +248,7 @@ async def generate_pack(
     room_code: str,
     req: PackGenerateRequest,
     x_openrouter_key: str = Header(default="", alias="X-OpenRouter-Key"),
+    x_user_token: str = Header(default="", alias="X-User-Token"),
 ) -> dict[str, str]:
     """Start asynchronous AI pack generation for the room."""
     room = room_manager.get_room(room_code)
@@ -221,7 +280,13 @@ async def generate_pack(
     if override_key:
         room.byok_key = override_key
 
-    room.start_generation(req, override_key=override_key)
+    user = verify_user_token(x_user_token)
+    room.start_generation(
+        req,
+        override_key=override_key,
+        owner_id=user.user_id if user else "",
+        owner_name=user.username if user else "",
+    )
     await room.broadcast_snapshot()
     return {"status": "accepted", "room_code": room.room_code}
 
@@ -243,32 +308,64 @@ async def use_demo_pack(room_code: str) -> dict[str, Any]:
 
 @api_router.post("/rooms/{room_code}/import-pack")
 @api_router.post("/rooms/{room_code}/pack/import")
-async def import_pack(room_code: str, pack: GamePack) -> dict[str, Any]:
+async def import_pack(
+    room_code: str,
+    pack: GamePack,
+    x_user_token: str = Header(default="", alias="X-User-Token"),
+) -> dict[str, Any]:
     """Import a custom JSON GamePack into the room."""
     room = room_manager.get_room(room_code)
     if not room:
         raise HTTPException(status_code=404, detail="Комната не найдена.")
 
+    user = verify_user_token(x_user_token)
     room.load_pack(pack)
-    save_pack_to_history(pack, model_id="imported")
+    save_pack_to_history(
+        pack,
+        model_id="imported",
+        owner_id=user.user_id if user else "",
+        owner_name=user.username if user else "",
+    )
     await room.broadcast_snapshot()
     await room.broadcast_toast(f"Пак «{pack.title}» импортирован!", "success")
     return {"ok": True, "pack_title": pack.title}
 
 
 @api_router.get("/packs/history")
-async def get_packs_history(q: str = Query(default="")) -> dict[str, Any]:
+async def get_packs_history(
+    q: str = Query(default=""),
+    scope: str = Query(default="all"),
+    x_user_token: str = Header(default="", alias="X-User-Token"),
+) -> dict[str, Any]:
     """Return saved packs and searchable themes from local server history."""
+    owner_id: str | None = None
+    if scope == "mine":
+        user = verify_user_token(x_user_token)
+        if not user:
+            return {"packs": [], "themes": []}
+        owner_id = user.user_id
+
     return {
-        "packs": list_saved_packs(),
-        "themes": list_saved_themes(q),
+        "packs": list_saved_packs(owner_id=owner_id),
+        "themes": list_saved_themes(q, owner_id=owner_id),
     }
 
 
 @api_router.delete("/packs/history/{pack_id}")
-async def delete_pack_history_item(pack_id: str) -> dict[str, bool]:
+async def delete_pack_history_item(
+    pack_id: str,
+    x_user_token: str = Header(default="", alias="X-User-Token"),
+) -> dict[str, bool]:
     """Delete a saved pack from local server history."""
-    return {"ok": delete_pack_from_history(pack_id)}
+    user = verify_user_token(x_user_token)
+    try:
+        ok = delete_pack_from_history(
+            pack_id,
+            requester_user_id=user.user_id if user else None,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return {"ok": ok}
 
 
 @api_router.post("/rooms/{room_code}/pack/from-history/{pack_id}")
@@ -293,7 +390,9 @@ async def load_pack_into_room_from_history(
 
 @api_router.post("/rooms/{room_code}/pack/assemble")
 async def assemble_pack_into_room(
-    room_code: str, req: AssemblePackRequest
+    room_code: str,
+    req: AssemblePackRequest,
+    x_user_token: str = Header(default="", alias="X-User-Token"),
 ) -> dict[str, Any]:
     """Assemble a custom GamePack from saved themes and load it into the room."""
     room = room_manager.get_room(room_code)
@@ -305,8 +404,13 @@ async def assemble_pack_into_room(
             status_code=400, detail="Не выбрано ни одной темы для сборки пака."
         )
 
+    user = verify_user_token(x_user_token)
     try:
-        pack = assemble_pack_from_themes(req)
+        pack = assemble_pack_from_themes(
+            req,
+            owner_id=user.user_id if user else "",
+            owner_name=user.username if user else "",
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -314,6 +418,125 @@ async def assemble_pack_into_room(
     room.load_pack(pack)
     await room.broadcast_snapshot()
     await room.broadcast_toast(f"Сборный пак «{pack.title}» загружен!", "success")
+    return {"ok": True, "pack_title": pack.title}
+
+
+@api_router.get("/sibrowser/search")
+async def sibrowser_search(
+    q: str = Query(default=""),
+    page: int = Query(default=1, ge=1),
+) -> dict[str, Any]:
+    """Search packages on sibrowser.ru."""
+    try:
+        items = await search_sibrowser(query=q, page=page)
+    except Exception as exc:
+        logger.warning("sibrowser search failed: %s", exc)
+        raise HTTPException(
+            status_code=502, detail=f"Не удалось получить список паков с sibrowser.ru: {exc}"
+        ) from exc
+    return {"items": [item.model_dump() for item in items], "page": page}
+
+
+@api_router.get("/sibrowser/package/{package_id}")
+async def sibrowser_package_preview(package_id: int) -> dict[str, Any]:
+    """Download/cache a sibrowser.ru .siq package and return its round/theme structure."""
+    try:
+        preview = await inspect_sibrowser_pack(package_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.warning("sibrowser inspect failed for %s: %s", package_id, exc)
+        raise HTTPException(
+            status_code=502, detail=f"Не удалось загрузить .siq пакет #{package_id}: {exc}"
+        ) from exc
+    return preview.model_dump()
+
+
+@api_router.post("/rooms/{room_code}/pack/from-sibrowser")
+async def import_pack_from_sibrowser(
+    room_code: str,
+    req: SiBrowserImportRequest,
+    x_user_token: str = Header(default="", alias="X-User-Token"),
+) -> dict[str, Any]:
+    """Import selected themes (with optional splitting) from a sibrowser.ru package."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    try:
+        parsed_pack = await load_or_download_sibrowser_pack(req.package_id)
+        pack = build_pack_from_siq(
+            parsed_pack=parsed_pack,
+            selected_theme_keys=req.selected_theme_keys,
+            split_size=req.split_size,
+            title=req.title,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.warning("sibrowser import failed: %s", exc)
+        raise HTTPException(
+            status_code=502, detail=f"Ошибка импорта пака с sibrowser.ru: {exc}"
+        ) from exc
+
+    user = verify_user_token(x_user_token)
+    room.load_pack(pack)
+    save_pack_to_history(
+        pack,
+        model_id="sibrowser",
+        owner_id=user.user_id if user else "",
+        owner_name=user.username if user else "",
+    )
+    await room.broadcast_snapshot()
+    await room.broadcast_toast(f"Пак «{pack.title}» загружен с sibrowser.ru!", "success")
+    return {"ok": True, "pack_title": pack.title}
+
+
+@api_router.post("/rooms/{room_code}/pack/import-siq")
+async def import_siq_file(
+    room_code: str,
+    request: Request,
+    x_user_token: str = Header(default="", alias="X-User-Token"),
+    x_filename: str = Header(default="", alias="X-Filename"),
+) -> dict[str, Any]:
+    """Parse an uploaded .siq archive (raw binary or base64 JSON) and load it into the room."""
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
+
+    content_type = (request.headers.get("content-type") or "").lower()
+    raw_body = await request.body()
+    if not raw_body:
+        raise HTTPException(status_code=400, detail="Пустой .siq файл.")
+
+    if "application/json" in content_type:
+        try:
+            req = SiqUploadRequest.model_validate_json(raw_body)
+            raw_bytes = base64.b64decode(req.content_base64, validate=True)
+            filename = req.filename or "pack.siq"
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Некорректные base64-данные файла .siq.") from exc
+    else:
+        from urllib.parse import unquote
+
+        raw_bytes = raw_body
+        filename = unquote(x_filename) if x_filename else "pack.siq"
+
+    try:
+        pack = parse_siq_bytes(raw_bytes, source_label=filename)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    user = verify_user_token(x_user_token)
+    room.load_pack(pack)
+    save_pack_to_history(
+        pack,
+        model_id="siq_upload",
+        owner_id=user.user_id if user else "",
+        owner_name=user.username if user else "",
+    )
+    await room.broadcast_snapshot()
+    await room.broadcast_toast(f"SIQ-пак «{pack.title}» загружен!", "success")
     return {"ok": True, "pack_title": pack.title}
 
 

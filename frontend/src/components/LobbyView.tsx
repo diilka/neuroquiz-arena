@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
+  ArrowLeft,
   BookOpen,
   Bot,
   Check,
@@ -10,9 +11,11 @@ import {
   Crown,
   Download,
   FileUp,
+  Globe,
   KeyRound,
   Layers,
   Lock,
+  LogIn,
   LogOut,
   Play,
   Plus,
@@ -24,6 +27,7 @@ import {
   Sparkles,
   Trash2,
   Tv,
+  User,
   UserCheck,
   Users,
   Wand2,
@@ -32,6 +36,7 @@ import {
 } from "lucide-react";
 import { useGameStore } from "../store/useGameStore";
 import type {
+  CustomThemeSpec,
   FalsestartMode,
   HostMode,
   KeyMode,
@@ -39,6 +44,7 @@ import type {
 } from "../types/game";
 import { ShinyText, SpotlightCard } from "./reactbits";
 import { AudioControls } from "./AudioControls";
+import { AuthModal } from "./AuthModal";
 
 const TOPIC_PRESETS = [
   "Хиты музыки, кино и мемы",
@@ -46,6 +52,31 @@ const TOPIC_PRESETS = [
   "Классическая эрудиция ТВ",
   "Чёрный юмор, прожарка и 18+",
 ];
+
+const THEME_FORMAT_OPTIONS = [
+  { value: "auto", label: "Авто" },
+  { value: "audio_reversed", label: "🔄 Апож" },
+  { value: "audio_clip", label: "🎵 Хиты" },
+  { value: "muted_video", label: "🔇 Клипы" },
+  { value: "image", label: "🖼️ Фото" },
+  { value: "emoji", label: "😎 Эмодзи" },
+  { value: "text", label: "📝 Текст" },
+];
+
+const QUICK_THEME_CHIPS: CustomThemeSpec[] = [
+  { title: "Апож хитов", format: "audio_reversed" },
+  { title: "Клипы без звука", format: "muted_video" },
+  { title: "Чёрный юмор", format: "text" },
+  { title: "Эмодзи-ребусы", format: "emoji" },
+  { title: "Кино", format: "auto" },
+  { title: "Игры/Аниме", format: "auto" },
+];
+
+function formatThemeLabel(format: string): string {
+  return (
+    THEME_FORMAT_OPTIONS.find((opt) => opt.value === format)?.label ?? format
+  );
+}
 
 const FEATURED_MODELS: ModelInfo[] = [
   {
@@ -95,7 +126,7 @@ const TEAM_COLORS = [
   "#F43F5E",
 ];
 
-type PackStudioTab = "ai" | "history" | "themes";
+type PackStudioTab = "ai" | "history" | "themes" | "sibrowser";
 
 function formatPackDate(ts: number): string {
   if (!ts) return "";
@@ -123,10 +154,16 @@ export function LobbyView() {
   const savedPacks = useGameStore((s) => s.savedPacks);
   const savedThemes = useGameStore((s) => s.savedThemes);
   const historyLoading = useGameStore((s) => s.historyLoading);
+  const authUser = useGameStore((s) => s.authUser);
+  const siPacks = useGameStore((s) => s.siPacks);
+  const siLoading = useGameStore((s) => s.siLoading);
+  const siPreview = useGameStore((s) => s.siPreview);
+  const siPreviewLoading = useGameStore((s) => s.siPreviewLoading);
   const muted = useGameStore((s) => s.muted);
   const volume = useGameStore((s) => s.volume);
 
   const createRoom = useGameStore((s) => s.createRoom);
+  const logoutUser = useGameStore((s) => s.logoutUser);
   const setMuted = useGameStore((s) => s.setMuted);
   const setVolume = useGameStore((s) => s.setVolume);
   const joinRoom = useGameStore((s) => s.joinRoom);
@@ -142,8 +179,15 @@ export function LobbyView() {
     (s) => s.assemblePackFromThemes,
   );
   const deleteSavedPack = useGameStore((s) => s.deleteSavedPack);
+  const searchSiBrowser = useGameStore((s) => s.searchSiBrowser);
+  const inspectSiBrowserPack = useGameStore((s) => s.inspectSiBrowserPack);
+  const clearSiPreview = useGameStore((s) => s.clearSiPreview);
+  const importFromSiBrowser = useGameStore((s) => s.importFromSiBrowser);
+  const importSiqFile = useGameStore((s) => s.importSiqFile);
   const sendAction = useGameStore((s) => s.sendAction);
   const leaveRoom = useGameStore((s) => s.leaveRoom);
+
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   // Entry screen state
   const [authTab, setAuthTab] = useState<"create" | "join">(
@@ -179,18 +223,30 @@ export function LobbyView() {
   const [serverPin, setServerPin] = useState("");
   const [byokKey, setByokKey] = useState("");
   const [includeMultimedia, setIncludeMultimedia] = useState(true);
+  const [mediaPerRound, setMediaPerRound] = useState(3);
   const [sigameFunMode, setSigameFunMode] = useState(true);
+  const [customThemes, setCustomThemes] = useState<CustomThemeSpec[]>([]);
+  const [newThemeTitle, setNewThemeTitle] = useState("");
+  const [newThemeFormat, setNewThemeFormat] = useState("auto");
 
   // History & Theme Constructor state
+  const [historyScope, setHistoryScope] = useState<"mine" | "all">("mine");
   const [themeSearch, setThemeSearch] = useState("");
   const [selectedThemeKeys, setSelectedThemeKeys] = useState<string[]>([]);
   const [assembleTitle, setAssembleTitle] = useState("Сборный НейроПак");
   const [assembleThemesPerRound, setAssembleThemesPerRound] = useState(5);
 
+  // SIBrowser state
+  const [siQuery, setSiQuery] = useState("");
+  const [siSelectedThemeKeys, setSiSelectedThemeKeys] = useState<string[]>([]);
+  const [siSplitSize, setSiSplitSize] = useState<number>(5);
+  const [siCustomTitle, setSiCustomTitle] = useState("");
+
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const qrDialogRef = useRef<HTMLDialogElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const siqFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (storeRoomCode && !snapshot) {
@@ -230,9 +286,46 @@ export function LobbyView() {
       isHost &&
       (packTab === "history" || packTab === "themes")
     ) {
-      void fetchPackHistory();
+      const effectiveScope = authUser ? historyScope : "all";
+      void fetchPackHistory("", effectiveScope);
     }
-  }, [snapshot, isHost, packTab, fetchPackHistory]);
+  }, [snapshot, isHost, packTab, authUser, historyScope, fetchPackHistory]);
+
+  // Initial SIBrowser search when opening tab
+  useEffect(() => {
+    if (
+      snapshot &&
+      snapshot.phase === "LOBBY" &&
+      isHost &&
+      packTab === "sibrowser" &&
+      siPacks.length === 0 &&
+      !siLoading &&
+      !siPreview
+    ) {
+      void searchSiBrowser("");
+    }
+  }, [
+    snapshot,
+    isHost,
+    packTab,
+    siPacks.length,
+    siLoading,
+    siPreview,
+    searchSiBrowser,
+  ]);
+
+  // Sync selected themes when inspecting a SIBrowser pack
+  useEffect(() => {
+    if (siPreview) {
+      setSiSelectedThemeKeys(
+        siPreview.rounds.flatMap((r) => r.themes.map((t) => t.theme_key)),
+      );
+      setSiCustomTitle(siPreview.title);
+    } else {
+      setSiSelectedThemeKeys([]);
+      setSiCustomTitle("");
+    }
+  }, [siPreview]);
 
   const filteredThemes = useMemo(() => {
     const q = themeSearch.trim().toLowerCase();
@@ -304,9 +397,24 @@ export function LobbyView() {
     setNewTeamColor(TEAM_COLORS[nextIdx]);
   };
 
+  const handleAddCustomTheme = () => {
+    const title = newThemeTitle.trim();
+    if (!title) return;
+    setCustomThemes((prev) => [...prev, { title, format: newThemeFormat }]);
+    setNewThemeTitle("");
+  };
+
+  const handleAddQuickTheme = (chip: CustomThemeSpec) => {
+    setCustomThemes((prev) => [...prev, chip]);
+  };
+
+  const handleRemoveCustomTheme = (idx: number) => {
+    setCustomThemes((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleGeneratePack = async () => {
-    if (!topicPrompt.trim()) {
-      toast.error("Опишите темы для генерации пака");
+    if (!topicPrompt.trim() && customThemes.length === 0) {
+      toast.error("Опишите темы или добавьте хотя бы одну тему в конструктор");
       return;
     }
     await generatePack(
@@ -320,9 +428,44 @@ export function LobbyView() {
         server_pin: serverPin.trim(),
         include_multimedia: includeMultimedia,
         sigame_fun_mode: sigameFunMode,
+        media_per_round: includeMultimedia ? mediaPerRound : 0,
+        custom_themes: customThemes,
       },
       byokKey.trim() || undefined,
     );
+  };
+
+  const handleSiqUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      await importSiqFile(file);
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const toggleSiThemeKey = (themeKey: string) => {
+    setSiSelectedThemeKeys((prev) =>
+      prev.includes(themeKey)
+        ? prev.filter((k) => k !== themeKey)
+        : [...prev, themeKey],
+    );
+  };
+
+  const toggleSiRoundThemes = (roundThemeKeys: string[]) => {
+    const allSelected = roundThemeKeys.every((k) =>
+      siSelectedThemeKeys.includes(k),
+    );
+    if (allSelected) {
+      setSiSelectedThemeKeys((prev) =>
+        prev.filter((k) => !roundThemeKeys.includes(k)),
+      );
+    } else {
+      setSiSelectedThemeKeys((prev) =>
+        Array.from(new Set([...prev, ...roundThemeKeys])),
+      );
+    }
   };
 
   const handleAssembleThemes = async () => {
@@ -369,11 +512,43 @@ export function LobbyView() {
           className="relative z-10 w-full max-w-lg"
         >
           <SpotlightCard className="p-6 shadow-2xl sm:p-8">
-            <div className="mb-6 text-center">
-              <div className="typo-label mx-auto mb-3 inline-flex items-center gap-2 rounded-xl border border-[#F5B841]/30 bg-[#F5B841]/10 px-3.5 py-1.5 text-[#F5B841]">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="typo-label inline-flex items-center gap-2 rounded-xl border border-[#F5B841]/30 bg-[#F5B841]/10 px-3 py-1.5 text-[#F5B841]">
                 <Tv className="h-3.5 w-3.5" />
                 Студия ТВ-шоу
               </div>
+
+              {authUser ? (
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 text-xs font-bold text-[#10B981]">
+                    <User className="h-3.5 w-3.5 shrink-0" />
+                    <span className="max-w-[110px] truncate">
+                      @{authUser.username}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={logoutUser}
+                    title="Выйти из аккаунта"
+                    aria-label="Выйти из аккаунта"
+                    className="flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-xl border border-white/[0.08] bg-[#10172A] text-slate-300 transition hover:border-[#F43F5E]/40 hover:text-[#F43F5E]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#10172A] px-3 text-xs font-bold text-slate-200 transition hover:border-[#F5B841]/45 hover:text-[#F5B841]"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  Войти / Профиль
+                </button>
+              )}
+            </div>
+
+            <div className="mb-6 text-center">
               <h1 className="typo-display tracking-tight">
                 <ShinyText text="СВОЯ ИГРА · AI" speed={4.5} />
               </h1>
@@ -604,6 +779,10 @@ export function LobbyView() {
             </AnimatePresence>
           </SpotlightCard>
         </motion.div>
+        <AuthModal
+          open={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+        />
       </div>
     );
   }
@@ -764,6 +943,35 @@ export function LobbyView() {
               onToggleMute={() => setMuted(!muted)}
               onVolumeChange={setVolume}
             />
+
+            {authUser ? (
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-3 text-xs font-bold text-[#10B981] sm:min-h-[42px]">
+                  <User className="h-3.5 w-3.5 shrink-0" />
+                  <span className="max-w-[100px] truncate">
+                    @{authUser.username}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={logoutUser}
+                  title="Выйти из аккаунта"
+                  aria-label="Выйти из аккаунта"
+                  className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-xl border border-white/[0.08] bg-[#10172A] text-slate-300 transition hover:border-[#F43F5E]/40 hover:text-[#F43F5E] sm:min-h-[42px] sm:min-w-[42px]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#10172A] px-3 text-xs font-bold text-slate-200 transition hover:border-[#F5B841]/45 hover:text-[#F5B841] sm:min-h-[42px]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Войти</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -1055,52 +1263,55 @@ export function LobbyView() {
               </div>
             ) : (
               <div className="space-y-4">
-                {/* 3-Tab Segmented Control */}
-                <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#05070E] p-1 sm:gap-1.5">
+                {/* 4-Tab Segmented Control */}
+                <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-[#05070E] p-1 sm:grid-cols-4 sm:gap-1.5">
                   <button
                     type="button"
                     onClick={() => setPackTab("ai")}
-                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-1.5 py-1.5 text-xs font-bold transition sm:px-2 ${
+                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold transition ${
                       packTab === "ai"
                         ? "bg-[#F5B841] text-[#05070E] shadow-md"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">ИИ-пак</span>
-                    <span className="hidden truncate sm:inline">
-                      Сгенерировать ИИ
-                    </span>
+                    <span className="truncate">ИИ-пак</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPackTab("history")}
-                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-1.5 py-1.5 text-xs font-bold transition sm:px-2 ${
+                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold transition ${
                       packTab === "history"
                         ? "bg-[#F5B841] text-[#05070E] shadow-md"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
                     <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">История</span>
-                    <span className="hidden truncate sm:inline">
-                      История паков
-                    </span>
+                    <span className="truncate">История</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPackTab("themes")}
-                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-1.5 py-1.5 text-xs font-bold transition sm:px-2 ${
+                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold transition ${
                       packTab === "themes"
                         ? "bg-[#F5B841] text-[#05070E] shadow-md"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
                     <Layers className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">Из тем</span>
-                    <span className="hidden truncate sm:inline">
-                      Конструктор тем
-                    </span>
+                    <span className="truncate">Из тем</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPackTab("sibrowser")}
+                    className={`flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold transition ${
+                      packTab === "sibrowser"
+                        ? "bg-[#F5B841] text-[#05070E] shadow-md"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <Globe className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">SIBrowser</span>
                   </button>
                 </div>
 
@@ -1134,6 +1345,106 @@ export function LobbyView() {
                           </button>
                         ))}
                       </div>
+                    </div>
+
+                    {/* 1-by-1 Theme Builder */}
+                    <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#05070E]/80 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="typo-label text-slate-300">
+                          Темы по одной (конструктор)
+                        </span>
+                        <span className="text-[11px] font-medium text-slate-400">
+                          Добавлено{" "}
+                          <strong className="font-mono text-[#F5B841] tabular-nums">
+                            {customThemes.length}
+                          </strong>{" "}
+                          из{" "}
+                          <strong className="font-mono text-slate-200 tabular-nums">
+                            {roundsCount * themesPerRound}
+                          </strong>{" "}
+                          тем (остальные ИИ придумает сам)
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <input
+                          type="text"
+                          value={newThemeTitle}
+                          onChange={(e) => setNewThemeTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddCustomTheme();
+                            }
+                          }}
+                          placeholder="Добавить тему (напр. Премия Дарвина)..."
+                          maxLength={60}
+                          className="min-h-[40px] flex-1 rounded-xl border border-white/[0.08] bg-[#10172A] px-3 text-xs text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                        />
+                        <div className="flex gap-2">
+                          <select
+                            value={newThemeFormat}
+                            onChange={(e) => setNewThemeFormat(e.target.value)}
+                            aria-label="Формат темы"
+                            className="min-h-[40px] flex-1 rounded-xl border border-white/[0.08] bg-[#10172A] px-2.5 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none sm:flex-none"
+                          >
+                            {THEME_FORMAT_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={handleAddCustomTheme}
+                            disabled={!newThemeTitle.trim()}
+                            className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#3B82F6] px-3 text-xs font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Добавить
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {QUICK_THEME_CHIPS.map((chip) => (
+                          <button
+                            key={chip.title}
+                            type="button"
+                            onClick={() => handleAddQuickTheme(chip)}
+                            className="min-h-[30px] cursor-pointer rounded-lg border border-white/[0.08] bg-[#10172A] px-2.5 py-1 text-[11px] font-semibold text-slate-300 transition hover:border-[#F5B841]/45 hover:text-[#F5B841]"
+                          >
+                            + {chip.title}
+                          </button>
+                        ))}
+                      </div>
+
+                      {customThemes.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {customThemes.map((item, idx) => (
+                            <span
+                              key={`${item.title}-${idx}`}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5B841]/35 bg-[#F5B841]/10 px-2.5 py-1 text-xs font-semibold text-amber-100"
+                            >
+                              <span className="font-mono text-[11px] text-[#F5B841] tabular-nums">
+                                {idx + 1}.
+                              </span>
+                              <span>{item.title}</span>
+                              <span className="text-[11px] text-slate-300">
+                                · {formatThemeLabel(item.format)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveCustomTheme(idx)}
+                                aria-label={`Удалить тему ${item.title}`}
+                                className="ml-0.5 cursor-pointer rounded-md p-0.5 text-slate-300 hover:bg-white/10 hover:text-[#F43F5E]"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Difficulty & Size */}
@@ -1351,7 +1662,7 @@ export function LobbyView() {
                     </div>
 
                     {/* Multimedia & SIGame Fun Mode */}
-                    <div className="space-y-1.5 rounded-xl border border-white/[0.08] bg-[#05070E]/60 p-3">
+                    <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#05070E]/60 p-3">
                       <label className="flex min-h-[38px] cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-1 hover:bg-white/[0.03]">
                         <span className="text-xs font-medium text-slate-200">
                           Мультимедиа (Апож, первые ноты, клипы без звука,
@@ -1366,6 +1677,47 @@ export function LobbyView() {
                           className="h-4 w-4 accent-[#F5B841]"
                         />
                       </label>
+
+                      {includeMultimedia && (
+                        <div className="space-y-2 rounded-xl border border-white/[0.06] bg-[#10172A]/60 px-3 py-2.5">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-300">
+                              Медиа в каждом раунде (музыка, клипы, фото)
+                            </span>
+                            <span className="font-mono font-extrabold text-[#F5B841] tabular-nums">
+                              {mediaPerRound}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {[0, 2, 4, 6, 8].map((count) => (
+                              <button
+                                key={count}
+                                type="button"
+                                onClick={() => setMediaPerRound(count)}
+                                className={`min-h-[30px] min-w-[36px] cursor-pointer rounded-lg border px-2.5 text-xs font-bold tabular-nums transition ${
+                                  mediaPerRound === count
+                                    ? "border-[#F5B841] bg-[#F5B841] text-[#05070E]"
+                                    : "border-white/[0.08] bg-[#05070E] text-slate-300 hover:text-white"
+                                }`}
+                              >
+                                {count}
+                              </button>
+                            ))}
+                            <input
+                              type="range"
+                              min={0}
+                              max={15}
+                              step={1}
+                              value={mediaPerRound}
+                              onChange={(e) =>
+                                setMediaPerRound(Number(e.target.value))
+                              }
+                              aria-label="Количество медиа-вопросов в каждом раунде"
+                              className="ml-1 h-2 min-w-[110px] flex-1 cursor-pointer accent-[#F5B841]"
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       <label className="flex min-h-[38px] cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-1 hover:bg-white/[0.03]">
                         <span className="text-xs font-medium text-slate-200">
@@ -1419,21 +1771,62 @@ export function LobbyView() {
                 {/* TAB 2: PACK HISTORY */}
                 {packTab === "history" && (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="typo-label text-slate-400">
                         Сохранённые паки ({savedPacks.length})
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => void fetchPackHistory()}
-                        disabled={historyLoading}
-                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#10172A] px-3 text-xs font-semibold text-slate-300 transition hover:text-white disabled:opacity-50"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 ${historyLoading ? "animate-spin" : ""}`}
-                        />
-                        Обновить
-                      </button>
+
+                      <div className="flex items-center gap-2">
+                        {authUser && (
+                          <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#05070E] p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHistoryScope("mine");
+                                void fetchPackHistory("", "mine");
+                              }}
+                              className={`min-h-[30px] cursor-pointer rounded-lg px-2.5 text-[11px] font-bold transition ${
+                                historyScope === "mine"
+                                  ? "bg-[#F5B841] text-[#05070E]"
+                                  : "text-slate-400 hover:text-white"
+                              }`}
+                            >
+                              Мои паки
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHistoryScope("all");
+                                void fetchPackHistory("", "all");
+                              }}
+                              className={`min-h-[30px] cursor-pointer rounded-lg px-2.5 text-[11px] font-bold transition ${
+                                historyScope === "all"
+                                  ? "bg-[#F5B841] text-[#05070E]"
+                                  : "text-slate-400 hover:text-white"
+                              }`}
+                            >
+                              Все паки
+                            </button>
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void fetchPackHistory(
+                              "",
+                              authUser ? historyScope : "all",
+                            )
+                          }
+                          disabled={historyLoading}
+                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#10172A] px-3 text-xs font-semibold text-slate-300 transition hover:text-white disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${historyLoading ? "animate-spin" : ""}`}
+                          />
+                          Обновить
+                        </button>
+                      </div>
                     </div>
 
                     {historyLoading && savedPacks.length === 0 ? (
@@ -1490,6 +1883,11 @@ export function LobbyView() {
                                     {pack.rounds_count} раунд. /{" "}
                                     {pack.questions_count} вопр.
                                   </span>
+                                  {pack.owner_name && (
+                                    <span className="rounded-md border border-[#3B82F6]/35 bg-[#3B82F6]/15 px-1.5 py-0.5 text-[10px] font-bold text-blue-200">
+                                      Автор: {pack.owner_name}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
 
@@ -1666,11 +2064,311 @@ export function LobbyView() {
                   </div>
                 )}
 
+                {/* TAB 4: SIBROWSER & .SIQ */}
+                {packTab === "sibrowser" && (
+                  <div className="space-y-3">
+                    {siPreview ? (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={clearSiPreview}
+                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#10172A] px-3 text-xs font-bold text-slate-200 transition hover:border-[#F5B841]/40"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Назад к поиску
+                          </button>
+                          <span className="text-xs font-semibold text-slate-400 tabular-nums">
+                            Выбрано:{" "}
+                            <strong className="font-mono text-[#F5B841]">
+                              {siSelectedThemeKeys.length}
+                            </strong>{" "}
+                            / {siPreview.total_themes} тем
+                          </span>
+                        </div>
+
+                        <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/85 p-3.5">
+                          <h3 className="text-sm font-bold text-white">
+                            {siPreview.title}
+                          </h3>
+                          {(siPreview.authors || siPreview.tags) && (
+                            <p className="mt-1 text-[11px] text-slate-400">
+                              {[siPreview.authors, siPreview.tags]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="max-h-[320px] space-y-2.5 overflow-y-auto pr-1">
+                          {siPreview.rounds.map((round) => {
+                            const roundKeys = round.themes.map(
+                              (t) => t.theme_key,
+                            );
+                            const allRoundSelected =
+                              roundKeys.length > 0 &&
+                              roundKeys.every((k) =>
+                                siSelectedThemeKeys.includes(k),
+                              );
+
+                            return (
+                              <div
+                                key={round.round_number}
+                                className="space-y-2 rounded-xl border border-white/[0.08] bg-[#05070E]/80 p-3"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-extrabold text-[#F5B841]">
+                                    {round.title ||
+                                      `Раунд ${round.round_number}`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      toggleSiRoundThemes(roundKeys)
+                                    }
+                                    className={`min-h-[28px] cursor-pointer rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                                      allRoundSelected
+                                        ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]"
+                                        : "border-white/[0.08] bg-[#10172A] text-slate-300 hover:text-white"
+                                    }`}
+                                  >
+                                    {allRoundSelected
+                                      ? "✓ Весь раунд"
+                                      : "Весь раунд"}
+                                  </button>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  {round.themes.map((theme) => {
+                                    const checked =
+                                      siSelectedThemeKeys.includes(
+                                        theme.theme_key,
+                                      );
+                                    return (
+                                      <label
+                                        key={theme.theme_key}
+                                        className={`flex min-h-[40px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-1.5 transition ${
+                                          checked
+                                            ? "border-[#F5B841]/60 bg-[#F5B841]/10"
+                                            : "border-white/[0.06] bg-[#10172A]/60 hover:border-white/[0.16]"
+                                        }`}
+                                      >
+                                        <div className="flex min-w-0 items-center gap-2">
+                                          <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            onChange={() =>
+                                              toggleSiThemeKey(theme.theme_key)
+                                            }
+                                            className="h-4 w-4 shrink-0 accent-[#F5B841]"
+                                          />
+                                          <span className="truncate text-xs font-semibold text-white">
+                                            {theme.title}
+                                          </span>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                          {theme.has_multimedia && (
+                                            <span className="rounded-md border border-[#3B82F6]/35 bg-[#3B82F6]/15 px-1.5 py-0.5 text-[10px] font-bold text-blue-200">
+                                              Медиа
+                                            </span>
+                                          )}
+                                          <span className="rounded-md border border-white/[0.08] bg-[#05070E] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-300 tabular-nums">
+                                            {theme.questions_count} вопр.
+                                          </span>
+                                        </div>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div>
+                            <label className="typo-label mb-1 block text-slate-400">
+                              Дробить длинные темы
+                            </label>
+                            <select
+                              value={siSplitSize}
+                              onChange={(e) =>
+                                setSiSplitSize(Number(e.target.value))
+                              }
+                              className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none"
+                            >
+                              <option value={5}>По 5 вопросов (стандарт)</option>
+                              <option value={4}>По 4 вопроса</option>
+                              <option value={0}>
+                                Не дробить (как в паке)
+                              </option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="typo-label mb-1 block text-slate-400">
+                              Название пака (опционально)
+                            </label>
+                            <input
+                              type="text"
+                              value={siCustomTitle}
+                              onChange={(e) => setSiCustomTitle(e.target.value)}
+                              placeholder={siPreview.title}
+                              className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={
+                            isLoading || siSelectedThemeKeys.length === 0
+                          }
+                          onClick={() =>
+                            void importFromSiBrowser({
+                              package_id: siPreview.package_id,
+                              selected_theme_keys: siSelectedThemeKeys,
+                              split_size: siSplitSize,
+                              title: siCustomTitle.trim() || undefined,
+                            })
+                          }
+                          className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#F5B841] px-4 text-xs font-extrabold text-[#05070E] shadow-lg shadow-[#F5B841]/15 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <Rocket className="h-4 w-4" />
+                          🚀 Загрузить выбранное в игру
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <div className="relative flex-1">
+                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                            <input
+                              type="text"
+                              value={siQuery}
+                              onChange={(e) => setSiQuery(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  void searchSiBrowser(siQuery);
+                                }
+                              }}
+                              placeholder="Поиск паков на sibrowser.ru..."
+                              className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] pr-3 pl-9 text-xs text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={siLoading}
+                              onClick={() => void searchSiBrowser(siQuery)}
+                              className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3B82F6] px-4 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 sm:flex-none"
+                            >
+                              <Search className="h-3.5 w-3.5" />
+                              Найти
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isLoading}
+                              onClick={() => siqFileInputRef.current?.click()}
+                              className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#10172A] px-3 text-xs font-bold text-slate-200 transition hover:border-[#F5B841]/40 sm:flex-none"
+                            >
+                              <FileUp className="h-3.5 w-3.5" />
+                              Загрузить .siq файл
+                            </button>
+                          </div>
+                        </div>
+
+                        {siLoading || siPreviewLoading ? (
+                          <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/70 p-8 text-center text-xs text-slate-400">
+                            {siPreviewLoading
+                              ? "Загрузка структуры пака..."
+                              : "Поиск паков на sibrowser.ru..."}
+                          </div>
+                        ) : siPacks.length === 0 ? (
+                          <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/70 p-6 text-center text-xs text-slate-400">
+                            Паки не найдены. Попробуйте другой запрос или
+                            загрузите локальный .siq файл.
+                          </div>
+                        ) : (
+                          <div className="max-h-[400px] space-y-2.5 overflow-y-auto pr-1">
+                            {siPacks.map((pack) => (
+                              <div
+                                key={pack.id}
+                                className="space-y-2.5 rounded-2xl border border-white/[0.08] bg-[#05070E]/85 p-3.5 transition hover:border-white/[0.16]"
+                              >
+                                <div className="min-w-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void inspectSiBrowserPack(pack.id)
+                                    }
+                                    className="cursor-pointer text-left text-sm font-bold text-white hover:text-[#F5B841]"
+                                  >
+                                    {pack.title}
+                                  </button>
+                                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
+                                    {pack.authors && (
+                                      <span className="text-slate-300">
+                                        {pack.authors}
+                                      </span>
+                                    )}
+                                    {pack.tags && (
+                                      <span className="rounded-md border border-white/[0.08] bg-[#10172A] px-1.5 py-0.5 text-[10px] text-slate-300">
+                                        {pack.tags}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                  <button
+                                    type="button"
+                                    disabled={isLoading}
+                                    onClick={() =>
+                                      void importFromSiBrowser({
+                                        package_id: pack.id,
+                                        split_size: 5,
+                                      })
+                                    }
+                                    className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F5B841] px-3 text-xs font-extrabold text-[#05070E] transition hover:brightness-105 disabled:opacity-50"
+                                  >
+                                    <Play className="h-3.5 w-3.5" />
+                                    Загрузить целиком
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={siPreviewLoading}
+                                    onClick={() =>
+                                      void inspectSiBrowserPack(pack.id)
+                                    }
+                                    className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#10172A] px-3 text-xs font-bold text-slate-200 transition hover:border-[#3B82F6]/50 hover:text-white"
+                                  >
+                                    <Layers className="h-3.5 w-3.5" />
+                                    Выбрать темы и разбить
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept=".json,application/json"
                   onChange={(e) => void handleJsonUpload(e)}
+                  className="hidden"
+                />
+                <input
+                  ref={siqFileInputRef}
+                  type="file"
+                  accept=".siq"
+                  onChange={(e) => void handleSiqUpload(e)}
                   className="hidden"
                 />
               </div>
@@ -1996,6 +2694,10 @@ export function LobbyView() {
           </a>
         </div>
       </dialog>
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+      />
     </div>
   );
 }
