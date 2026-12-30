@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
@@ -199,13 +200,27 @@ export function TeamChatDock({
   >(null);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (chatOpen) {
       setLastReadLen(snapshot.your_team_chat.length);
       chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      window.setTimeout(() => chatInputRef.current?.focus(), 60);
     }
   }, [snapshot.your_team_chat.length, chatOpen]);
+
+  useEffect(() => {
+    if (!chatOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLastReadLen(snapshot.your_team_chat.length);
+        setChatOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [chatOpen, snapshot.your_team_chat.length]);
 
   const latestSuggestion = useMemo(() => {
     for (let i = snapshot.your_team_chat.length - 1; i >= 0; i -= 1) {
@@ -311,154 +326,164 @@ export function TeamChatDock({
         )}
       </button>
 
-      {/* Slide-over Right Team Chat Drawer */}
-      <AnimatePresence>
-        {chatOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.14 }}
-            onClick={() => {
-              setLastReadLen(snapshot.your_team_chat.length);
-              setChatOpen(false);
-            }}
-            className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
-          >
-            <motion.aside
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ duration: 0.16, ease: "easeOut" }}
-              onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-[380px] flex-col border-l border-white/[0.08] bg-[#05070E] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#0B101E] px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: myTeam.color }}
-                  />
-                  <MessageSquare className="h-4 w-4 text-[#F5B841]" />
-                  <span className="text-sm font-bold text-white">
-                    Чат · {myTeam.name}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLastReadLen(snapshot.your_team_chat.length);
-                    setChatOpen(false);
-                  }}
-                  aria-label="Закрыть чат"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/[0.08] bg-[#10172A] text-slate-300 transition hover:text-white"
+      {/* Slide-over Right Team Chat Drawer (Portaled to body to escape backdrop-blur containing block) */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {chatOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
+                onClick={() => {
+                  setLastReadLen(snapshot.your_team_chat.length);
+                  setChatOpen(false);
+                }}
+                className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+              >
+                <motion.aside
+                  initial={{ x: "100%" }}
+                  animate={{ x: 0 }}
+                  exit={{ x: "100%" }}
+                  transition={{ duration: 0.16, ease: "easeOut" }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex h-[100dvh] w-full max-w-[400px] flex-col border-l border-white/[0.08] bg-[#05070E] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
                 >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+                  <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#0B101E] px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: myTeam.color }}
+                      />
+                      <MessageSquare className="h-4 w-4 text-[#F5B841]" />
+                      <span className="text-sm font-bold text-white">
+                        Чат · {myTeam.name}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLastReadLen(snapshot.your_team_chat.length);
+                        setChatOpen(false);
+                      }}
+                      aria-label="Закрыть чат"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/[0.08] bg-[#10172A] text-slate-300 transition hover:text-white"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
 
-              <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
-                {snapshot.your_team_chat.length === 0 ? (
-                  <p className="py-10 text-center text-xs text-slate-400">
-                    Здесь можно обсуждать версии с командой втайне от
-                    соперников
-                  </p>
-                ) : (
-                  snapshot.your_team_chat.map((msg) => {
-                    const isMine = msg.sender_id === snapshot.you_player_id;
-                    const isPicked =
-                      msg.is_suggestion &&
-                      draftAnswer.trim().length > 0 &&
-                      draftAnswer.trim() === msg.text.trim();
+                  <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
+                    {snapshot.your_team_chat.length === 0 ? (
+                      <p className="py-10 text-center text-xs text-slate-400">
+                        Здесь можно обсуждать версии с командой втайне от
+                        соперников
+                      </p>
+                    ) : (
+                      snapshot.your_team_chat.map((msg) => {
+                        const isMine = msg.sender_id === snapshot.you_player_id;
+                        const isPicked =
+                          msg.is_suggestion &&
+                          draftAnswer.trim().length > 0 &&
+                          draftAnswer.trim() === msg.text.trim();
 
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col gap-1.5 rounded-2xl border p-3 text-sm ${
-                          msg.is_suggestion
-                            ? "border-[#F5B841]/40 bg-[#F5B841]/10"
-                            : isMine
-                              ? "border-[#3B82F6]/35 bg-[#3B82F6]/10"
-                              : "border-white/[0.08] bg-[#0B101E]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-400">
-                          <span className="truncate">{msg.sender_name}</span>
-                          {msg.is_suggestion && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-[#F5B841]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#F5B841]">
-                              <Lightbulb className="h-3 w-3" /> Версия
-                            </span>
-                          )}
-                        </div>
-                        <p className="break-words text-slate-100">{msg.text}</p>
-                        {msg.is_suggestion && (
-                          <button
-                            type="button"
-                            onClick={() => onPickSuggestion(msg.text)}
-                            className={`mt-1 inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-1 text-xs font-extrabold transition ${
-                              isPicked
-                                ? "border border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981]"
-                                : "bg-[#F5B841] text-[#05070E] hover:brightness-105"
+                        return (
+                          <div
+                            key={msg.id}
+                            className={`flex flex-col gap-1.5 rounded-2xl border p-3 text-sm ${
+                              msg.is_suggestion
+                                ? "border-[#F5B841]/40 bg-[#F5B841]/10"
+                                : isMine
+                                  ? "border-[#3B82F6]/35 bg-[#3B82F6]/10"
+                                  : "border-white/[0.08] bg-[#0B101E]"
                             }`}
                           >
-                            {isPicked ? (
-                              <>
-                                <Check className="h-3.5 w-3.5" /> В поле ответа
-                              </>
-                            ) : (
-                              <>Вставить в ответ</>
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-400">
+                              <span className="truncate">
+                                {msg.sender_name}
+                              </span>
+                              {msg.is_suggestion && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#F5B841]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#F5B841]">
+                                  <Lightbulb className="h-3 w-3" /> Версия
+                                </span>
+                              )}
+                            </div>
+                            <p className="break-words text-slate-100">
+                              {msg.text}
+                            </p>
+                            {msg.is_suggestion && (
+                              <button
+                                type="button"
+                                onClick={() => onPickSuggestion(msg.text)}
+                                className={`mt-1 inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-1 text-xs font-extrabold transition ${
+                                  isPicked
+                                    ? "border border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981]"
+                                    : "bg-[#F5B841] text-[#05070E] hover:brightness-105"
+                                }`}
+                              >
+                                {isPicked ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5" /> В поле
+                                    ответа
+                                  </>
+                                ) : (
+                                  <>Вставить в ответ</>
+                                )}
+                              </button>
                             )}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-                <div ref={chatEndRef} />
-              </div>
+                          </div>
+                        );
+                      })
+                    )}
+                    <div ref={chatEndRef} />
+                  </div>
 
-              <form
-                onSubmit={(e) => handleSendChat(e)}
-                className="border-t border-white/[0.08] bg-[#0B101E] p-3"
-              >
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsSuggestion((v) => !v)}
-                    title="Отметить как версию ответа"
-                    className={`inline-flex min-h-[42px] shrink-0 cursor-pointer items-center gap-1 rounded-xl border px-2.5 text-xs font-bold transition ${
-                      isSuggestion
-                        ? "border-[#F5B841]/60 bg-[#F5B841]/15 text-[#F5B841]"
-                        : "border-white/[0.08] bg-[#10172A] text-slate-300 hover:text-white"
-                    }`}
+                  <form
+                    onSubmit={(e) => handleSendChat(e)}
+                    className="border-t border-white/[0.08] bg-[#0B101E] p-3"
                   >
-                    <Lightbulb className="h-4 w-4" />
-                    <span>Версия</span>
-                  </button>
-                  <input
-                    type="text"
-                    value={chatText}
-                    onChange={(e) => setChatText(e.target.value)}
-                    placeholder={
-                      isSuggestion
-                        ? "Предложить версию..."
-                        : "Сообщение команде..."
-                    }
-                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#05070E] px-3 py-2 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!chatText.trim()}
-                    className="inline-flex min-h-[42px] min-w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F5B841] text-[#05070E] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Send className="h-4 w-4" />
-                  </button>
-                </div>
-              </form>
-            </motion.aside>
-          </motion.div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsSuggestion((v) => !v)}
+                        title="Отметить как версию ответа"
+                        className={`inline-flex min-h-[42px] shrink-0 cursor-pointer items-center gap-1 rounded-xl border px-2.5 text-xs font-bold transition ${
+                          isSuggestion
+                            ? "border-[#F5B841]/60 bg-[#F5B841]/15 text-[#F5B841]"
+                            : "border-white/[0.08] bg-[#10172A] text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        <Lightbulb className="h-4 w-4" />
+                        <span>Версия</span>
+                      </button>
+                      <input
+                        ref={chatInputRef}
+                        type="text"
+                        value={chatText}
+                        onChange={(e) => setChatText(e.target.value)}
+                        placeholder={
+                          isSuggestion
+                            ? "Предложить версию..."
+                            : "Сообщение команде..."
+                        }
+                        className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#05070E] px-3 py-2 text-base text-white placeholder:text-slate-500 focus:border-[#F5B841] focus:outline-none sm:text-sm"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!chatText.trim()}
+                        className="inline-flex min-h-[42px] min-w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F5B841] text-[#05070E] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </form>
+                </motion.aside>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </>
   );
 }

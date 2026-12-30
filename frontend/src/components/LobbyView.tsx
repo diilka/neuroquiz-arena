@@ -2099,7 +2099,13 @@ export function LobbyView() {
                             <strong className="font-mono text-[#F5B841]">
                               {siSelectedThemeKeys.length}
                             </strong>{" "}
-                            / {siPreview.total_themes} тем
+                            /{" "}
+                            {siPreview.total_themes ??
+                              siPreview.rounds.reduce(
+                                (sum, r) => sum + r.themes.length,
+                                0,
+                              )}{" "}
+                            тем
                           </span>
                         </div>
 
@@ -2107,13 +2113,13 @@ export function LobbyView() {
                           <h3 className="text-sm font-bold text-white">
                             {siPreview.title}
                           </h3>
-                          {(siPreview.authors || siPreview.tags) && (
-                            <p className="mt-1 text-[11px] text-slate-400">
-                              {[siPreview.authors, siPreview.tags]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                          )}
+                          <p className="mt-1 text-[11px] text-slate-400">
+                            Раундов: {siPreview.rounds.length}
+                            {typeof siPreview.final_count === "number" &&
+                            siPreview.final_count > 0
+                              ? ` · Финал: ${siPreview.final_count} тем`
+                              : ""}
+                          </p>
                         </div>
 
                         <div className="max-h-[320px] space-y-2.5 overflow-y-auto pr-1">
@@ -2134,7 +2140,8 @@ export function LobbyView() {
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-extrabold text-[#F5B841]">
-                                    {round.title ||
+                                    {round.name ||
+                                      round.title ||
                                       `Раунд ${round.round_number}`}
                                   </span>
                                   <button
@@ -2295,11 +2302,13 @@ export function LobbyView() {
                           </div>
                         </div>
 
-                        {siLoading || siPreviewLoading ? (
+                        {siLoading || siPreviewLoading || isLoading ? (
                           <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/70 p-8 text-center text-xs text-slate-400">
                             {siPreviewLoading
-                              ? "Загрузка структуры пака..."
-                              : "Поиск паков на sibrowser.ru..."}
+                              ? "Скачиваем и разбираем структуру .siq пака..."
+                              : isLoading
+                                ? "Загружаем пак и медиа в комнату..."
+                                : "Поиск паков на sibrowser.ru..."}
                           </div>
                         ) : siPacks.length === 0 ? (
                           <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/70 p-6 text-center text-xs text-slate-400">
@@ -2308,64 +2317,88 @@ export function LobbyView() {
                           </div>
                         ) : (
                           <div className="max-h-[400px] space-y-2.5 overflow-y-auto pr-1">
-                            {siPacks.map((pack) => (
-                              <div
-                                key={pack.id}
-                                className="space-y-2.5 rounded-2xl border border-white/[0.08] bg-[#05070E]/85 p-3.5 transition hover:border-white/[0.16]"
-                              >
-                                <div className="min-w-0">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void inspectSiBrowserPack(pack.id)
-                                    }
-                                    className="cursor-pointer text-left text-sm font-bold text-white hover:text-[#F5B841]"
-                                  >
-                                    {pack.title}
-                                  </button>
-                                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
-                                    {pack.authors && (
-                                      <span className="text-slate-300">
-                                        {pack.authors}
-                                      </span>
-                                    )}
-                                    {pack.tags && (
-                                      <span className="rounded-md border border-white/[0.08] bg-[#10172A] px-1.5 py-0.5 text-[10px] text-slate-300">
-                                        {pack.tags}
-                                      </span>
+                            {siPacks.map((pack) => {
+                              const pkgId = pack.package_id ?? pack.id ?? 0;
+                              const authorsStr = Array.isArray(pack.authors)
+                                ? pack.authors.join(", ")
+                                : pack.authors || "";
+                              const tagList = Array.isArray(pack.tags)
+                                ? pack.tags
+                                : pack.tags
+                                  ? [pack.tags]
+                                  : [];
+
+                              return (
+                                <div
+                                  key={pkgId}
+                                  className="space-y-2.5 rounded-2xl border border-white/[0.08] bg-[#05070E]/85 p-3.5 transition hover:border-white/[0.16]"
+                                >
+                                  <div className="min-w-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void inspectSiBrowserPack(pkgId)
+                                      }
+                                      className="cursor-pointer text-left text-sm font-bold text-white hover:text-[#F5B841]"
+                                    >
+                                      {pack.title}
+                                    </button>
+                                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                                      {authorsStr && (
+                                        <span className="font-medium text-slate-300">
+                                          {authorsStr}
+                                        </span>
+                                      )}
+                                      {pack.date && (
+                                        <span className="text-slate-500">
+                                          · {pack.date}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {tagList.length > 0 && (
+                                      <div className="mt-1.5 flex flex-wrap gap-1">
+                                        {tagList.map((tag, tidx) => (
+                                          <span
+                                            key={`${pkgId}-tag-${tidx}`}
+                                            className="rounded-md border border-white/[0.08] bg-[#10172A] px-2 py-0.5 text-[10px] font-medium text-slate-300"
+                                          >
+                                            {tag}
+                                          </span>
+                                        ))}
+                                      </div>
                                     )}
                                   </div>
-                                </div>
 
-                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                  <button
-                                    type="button"
-                                    disabled={isLoading}
-                                    onClick={() =>
-                                      void importFromSiBrowser({
-                                        package_id: pack.id,
-                                        split_size: 5,
-                                      })
-                                    }
-                                    className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F5B841] px-3 text-xs font-extrabold text-[#05070E] transition hover:brightness-105 disabled:opacity-50"
-                                  >
-                                    <Play className="h-3.5 w-3.5" />
-                                    Загрузить целиком
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={siPreviewLoading}
-                                    onClick={() =>
-                                      void inspectSiBrowserPack(pack.id)
-                                    }
-                                    className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#10172A] px-3 text-xs font-bold text-slate-200 transition hover:border-[#3B82F6]/50 hover:text-white"
-                                  >
-                                    <Layers className="h-3.5 w-3.5" />
-                                    Выбрать темы и разбить
-                                  </button>
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <button
+                                      type="button"
+                                      disabled={isLoading}
+                                      onClick={() =>
+                                        void importFromSiBrowser({
+                                          package_id: pkgId,
+                                          split_size: 5,
+                                        })
+                                      }
+                                      className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F5B841] px-3 text-xs font-extrabold text-[#05070E] transition hover:brightness-105 disabled:opacity-50"
+                                    >
+                                      <Play className="h-3.5 w-3.5" />
+                                      Загрузить целиком
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={siPreviewLoading}
+                                      onClick={() =>
+                                        void inspectSiBrowserPack(pkgId)
+                                      }
+                                      className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#10172A] px-3 text-xs font-bold text-slate-200 transition hover:border-[#3B82F6]/50 hover:text-white"
+                                    >
+                                      <Layers className="h-3.5 w-3.5" />
+                                      Выбрать темы и разбить
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </div>

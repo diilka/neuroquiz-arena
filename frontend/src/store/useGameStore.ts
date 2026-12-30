@@ -247,8 +247,29 @@ function closeSocket(): void {
 
 async function parseError(res: Response): Promise<string> {
   try {
-    const data = (await res.json()) as { detail?: string; message?: string };
-    return data.detail || data.message || `Ошибка сервера (${res.status})`;
+    const data = (await res.json()) as {
+      detail?: unknown;
+      message?: unknown;
+    };
+    if (typeof data.detail === "string" && data.detail.trim()) {
+      return data.detail;
+    }
+    if (Array.isArray(data.detail)) {
+      const msgs = data.detail
+        .map((item) => {
+          if (typeof item === "string") return item;
+          if (item && typeof item === "object" && "msg" in item) {
+            return String((item as { msg: unknown }).msg);
+          }
+          return "";
+        })
+        .filter(Boolean);
+      if (msgs.length > 0) return msgs.join("; ");
+    }
+    if (typeof data.message === "string" && data.message.trim()) {
+      return data.message;
+    }
+    return `Ошибка сервера (${res.status})`;
   } catch {
     return `Ошибка сервера (${res.status})`;
   }

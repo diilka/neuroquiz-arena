@@ -335,17 +335,14 @@ export interface SavedPackSummary {
 }
 
 export interface SiBrowserPackSummary {
-  id: number;
+  package_id: number;
+  id?: number;
   title: string;
-  authors?: string;
-  tags?: string;
-  difficulty?: number | string;
-  rounds_count?: number;
-  themes_count?: number;
-  questions_count?: number;
-  downloads?: number;
-  rating?: number;
-  published_at?: string;
+  authors?: string[] | string;
+  tags?: string[] | string;
+  date?: string;
+  logo_url?: string;
+  direct_download_url?: string;
 }
 
 export interface SiBrowserThemePreview {
@@ -358,18 +355,20 @@ export interface SiBrowserThemePreview {
 
 export interface SiBrowserRoundPreview {
   round_number: number;
-  title: string;
+  name?: string;
+  title?: string;
   themes: SiBrowserThemePreview[];
 }
 
 export interface SiBrowserPackPreview {
   package_id: number;
   title: string;
-  authors?: string;
-  tags?: string;
+  authors?: string[] | string;
+  tags?: string[] | string;
   rounds: SiBrowserRoundPreview[];
-  total_themes: number;
-  total_questions: number;
+  final_count?: number;
+  total_themes?: number;
+  total_questions?: number;
 }
 
 export interface SiBrowserImportRequest {

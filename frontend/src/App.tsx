@@ -370,7 +370,8 @@ export function App() {
 
             {/* Unified Bottom Studio Dock (Host Controls + Team Chat) */}
             {showBottomDock && (
-              <div className="sticky bottom-0 z-40 shrink-0 border-t border-white/[0.08] bg-[#080C17]/92 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md sm:px-6">
+              <div className="sticky bottom-0 z-40 shrink-0 border-t border-white/[0.08] bg-[#080C17]/94 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] sm:px-6">
+                <div className="pointer-events-none absolute inset-0 -z-10 backdrop-blur-md" />
                 <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center">
                     {(isHost || Boolean(snapshot.host_spoiler)) && (
