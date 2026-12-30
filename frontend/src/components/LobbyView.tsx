@@ -45,6 +45,7 @@ import type {
 import { ShinyText, SpotlightCard } from "./reactbits";
 import { AudioControls } from "./AudioControls";
 import { AuthModal } from "./AuthModal";
+import { StudioLogo } from "./StudioLogo";
 
 const TOPIC_PRESETS = [
   "Хиты музыки, кино и мемы",
@@ -60,12 +61,14 @@ const THEME_FORMAT_OPTIONS = [
   { value: "muted_video", label: "🔇 Клипы" },
   { value: "image", label: "🖼️ Фото" },
   { value: "emoji", label: "😎 Эмодзи" },
+  { value: "shlakoblokun", label: "🐟 Шлакоблокунь" },
   { value: "text", label: "📝 Текст" },
 ];
 
 const QUICK_THEME_CHIPS: CustomThemeSpec[] = [
   { title: "Апож хитов", format: "audio_reversed" },
   { title: "Клипы без звука", format: "muted_video" },
+  { title: "Шлакоблокунь: гибриды", format: "shlakoblokun" },
   { title: "Чёрный юмор", format: "text" },
   { title: "Эмодзи-ребусы", format: "emoji" },
   { title: "Кино", format: "auto" },
@@ -208,6 +211,7 @@ export function LobbyView() {
 
   // Pack Studio tabs & AI generator state
   const [packTab, setPackTab] = useState<PackStudioTab>("ai");
+  const [settingsTab, setSettingsTab] = useState<"rules" | "timings">("rules");
   const [topicPrompt, setTopicPrompt] = useState(TOPIC_PRESETS[0]);
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">(
     "medium",
@@ -549,12 +553,15 @@ export function LobbyView() {
             </div>
 
             <div className="mb-6 text-center">
+              <div className="mb-3 flex justify-center">
+                <StudioLogo size={54} />
+              </div>
               <h1 className="typo-display tracking-tight">
-                <ShinyText text="СВОЯ ИГРА · AI" speed={4.5} />
+                <ShinyText text="NEUROQUIZ ARENA" speed={4.5} />
               </h1>
-              <p className="mt-2 text-sm text-slate-400">
-                Командная викторина с ИИ-генератором паков, историей игр и живым
-                баззером
+              <p className="mt-1.5 text-sm text-slate-400">
+                Своя Игра нового поколения: ИИ-паки, SIBrowser.ru, Апож и живой
+                баззер
               </p>
             </div>
 
@@ -2302,6 +2309,33 @@ export function LobbyView() {
                           </div>
                         </div>
 
+                        <div className="flex flex-wrap gap-1.5">
+                          {[
+                            { q: "шлакоблокунь", label: "🐟 Шлакоблокунь" },
+                            { q: "кино", label: "🎬 Кино" },
+                            { q: "музыка", label: "🎵 Музыка" },
+                            { q: "игры", label: "🎮 Игры" },
+                            { q: "аниме", label: "🌸 Аниме" },
+                            { q: "мемы", label: "🔥 Мемы" },
+                          ].map((chip) => (
+                            <button
+                              key={chip.q}
+                              type="button"
+                              onClick={() => {
+                                setSiQuery(chip.q);
+                                void searchSiBrowser(chip.q);
+                              }}
+                              className={`min-h-[30px] cursor-pointer rounded-xl border px-2.5 py-1 text-[11px] font-bold transition ${
+                                siQuery.trim().toLowerCase() === chip.q
+                                  ? "border-[#F5B841]/70 bg-[#F5B841]/15 text-[#F5B841]"
+                                  : "border-white/[0.08] bg-[#10172A] text-slate-300 hover:border-white/[0.2] hover:text-white"
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          ))}
+                        </div>
+
                         {siLoading || siPreviewLoading || isLoading ? (
                           <div className="rounded-xl border border-white/[0.08] bg-[#05070E]/70 p-8 text-center text-xs text-slate-400">
                             {siPreviewLoading
@@ -2424,229 +2458,263 @@ export function LobbyView() {
             )}
           </SpotlightCard>
 
-          {/* HOST ROOM SETTINGS, TIMINGS & START GAME */}
+          {/* HOST ROOM SETTINGS, TIMINGS & START GAME (COMPACT TABBED) */}
           {isHost && (
             <SpotlightCard className="p-5 sm:p-6">
-              <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/15 text-[#3B82F6]">
                     <SlidersHorizontal className="h-4.5 w-4.5" />
                   </div>
                   <div>
-                    <h3 className="typo-title text-white">
-                      Правила и тайминги
-                    </h3>
+                    <h3 className="typo-title text-white">Настройки матча</h3>
                     <p className="text-xs text-slate-400">
-                      Применяются мгновенно для всей студии
+                      Переключайтесь по пунктам — сохраняется сразу
                     </p>
                   </div>
                 </div>
               </div>
 
+              <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-[#05070E] p-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("rules")}
+                  className={`flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${
+                    settingsTab === "rules"
+                      ? "bg-[#3B82F6] text-white shadow-md"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  🎮 Правила и режим
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("timings")}
+                  className={`flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${
+                    settingsTab === "timings"
+                      ? "bg-[#F5B841] text-[#05070E] shadow-md"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  ⏱️ Тайминги и темп
+                </button>
+              </div>
+
               <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label className="typo-label mb-1 block text-slate-400">
-                      Фальстарты
-                    </label>
-                    <select
-                      value={snapshot.settings.falsestart_mode}
-                      onChange={(e) =>
-                        sendAction({
-                          type: "update_settings",
-                          settings: {
-                            falsestart_mode: e.target.value as FalsestartMode,
-                          },
-                        })
-                      }
-                      className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none"
-                    >
-                      <option value="balanced">Баланс</option>
-                      <option value="strict">Строгий</option>
-                      <option value="off">Без фальстартов (как в SIGame)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="typo-label mb-1 block text-slate-400">
-                      Ведущий
-                    </label>
-                    <select
-                      value={snapshot.settings.host_mode}
-                      onChange={(e) =>
-                        sendAction({
-                          type: "update_settings",
-                          settings: {
-                            host_mode: e.target.value as HostMode,
-                          },
-                        })
-                      }
-                      className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none"
-                    >
-                      <option value="ai">ИИ-ведущий</option>
-                      <option value="human">Живой ведущий</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Turn Mode Switcher */}
-                <div>
-                  <label className="typo-label mb-1.5 block text-slate-400">
-                    Очерёдность выбора вопросов
-                  </label>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {[
-                      {
-                        mode: "by_turns" as const,
-                        label: "🔄 По очереди команд",
-                      },
-                      {
-                        mode: "classic" as const,
-                        label: "🏆 Классика ТВ (угадавший)",
-                      },
-                    ].map((opt) => {
-                      const active =
-                        (snapshot.settings.turn_mode ?? "by_turns") === opt.mode;
-                      return (
-                        <button
-                          key={opt.mode}
-                          type="button"
-                          onClick={() =>
+                {settingsTab === "rules" ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label className="typo-label mb-1 block text-slate-400">
+                          Фальстарты
+                        </label>
+                        <select
+                          value={snapshot.settings.falsestart_mode}
+                          onChange={(e) =>
                             sendAction({
                               type: "update_settings",
-                              settings: { turn_mode: opt.mode },
+                              settings: {
+                                falsestart_mode: e.target
+                                  .value as FalsestartMode,
+                              },
                             })
                           }
-                          className={`min-h-[40px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
-                            active
-                              ? "border-[#F5B841]/70 bg-[#F5B841]/15 text-[#F5B841]"
-                              : "border-white/[0.08] bg-[#10172A] text-slate-300 hover:text-white"
-                          }`}
+                          className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none"
                         >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                          <option value="balanced">Баланс</option>
+                          <option value="strict">Строгий</option>
+                          <option value="off">
+                            Без фальстартов (как в SIGame)
+                          </option>
+                        </select>
+                      </div>
 
-                {/* Reading Speed */}
-                <div>
-                  <div className="typo-label mb-1.5 flex items-center gap-1.5 text-slate-400">
-                    <Clock className="h-3.5 w-3.5 text-[#F5B841]" />
-                    Скорость чтения вопроса
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                    {[
-                      { wpm: 80, label: "80 сл/м" },
-                      { wpm: 105, label: "105 сл/м" },
-                      { wpm: 145, label: "145 сл/м" },
-                      { wpm: 600, label: "Сразу весь" },
-                    ].map((opt) => {
-                      const active = snapshot.settings.reading_wpm === opt.wpm;
-                      return (
-                        <button
-                          key={opt.wpm}
-                          type="button"
-                          onClick={() =>
+                      <div>
+                        <label className="typo-label mb-1 block text-slate-400">
+                          Ведущий
+                        </label>
+                        <select
+                          value={snapshot.settings.host_mode}
+                          onChange={(e) =>
                             sendAction({
                               type: "update_settings",
-                              settings: { reading_wpm: opt.wpm },
+                              settings: {
+                                host_mode: e.target.value as HostMode,
+                              },
                             })
                           }
-                          className={`min-h-[38px] cursor-pointer rounded-xl border px-2.5 text-xs font-bold transition ${
-                            active
-                              ? "border-[#F5B841] bg-[#F5B841] text-[#05070E]"
-                              : "border-white/[0.08] bg-[#10172A] text-slate-300 hover:text-white"
-                          }`}
+                          className="min-h-[42px] w-full rounded-xl border border-white/[0.08] bg-[#05070E] px-3 text-xs font-semibold text-white focus:border-[#F5B841] focus:outline-none"
                         >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Sliders */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                      <span>На ответ</span>
-                      <span className="font-mono text-[#F5B841] tabular-nums">
-                        {snapshot.settings.answer_time_sec}с
-                      </span>
+                          <option value="ai">ИИ-ведущий</option>
+                          <option value="human">Живой ведущий</option>
+                        </select>
+                      </div>
                     </div>
-                    <input
-                      type="range"
-                      min={10}
-                      max={60}
-                      step={5}
-                      value={snapshot.settings.answer_time_sec}
-                      onChange={(e) =>
-                        sendAction({
-                          type: "update_settings",
-                          settings: {
-                            answer_time_sec: Number(e.target.value),
-                          },
-                        })
-                      }
-                      aria-label="Время на ответ команды"
-                      className="h-2 w-full cursor-pointer accent-[#F5B841]"
-                    />
-                  </div>
 
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                      <span>Окно Жмяк</span>
-                      <span className="font-mono text-[#F5B841] tabular-nums">
-                        {snapshot.settings.buzz_window_sec}с
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={5}
-                      max={20}
-                      step={1}
-                      value={snapshot.settings.buzz_window_sec}
-                      onChange={(e) =>
-                        sendAction({
-                          type: "update_settings",
-                          settings: {
-                            buzz_window_sec: Number(e.target.value),
+                    {/* Turn Mode Switcher */}
+                    <div>
+                      <label className="typo-label mb-1.5 block text-slate-400">
+                        Очерёдность выбора вопросов
+                      </label>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {[
+                          {
+                            mode: "by_turns" as const,
+                            label: "🔄 По очереди команд",
                           },
-                        })
-                      }
-                      aria-label="Окно нажатия кнопки Жмяк"
-                      className="h-2 w-full cursor-pointer accent-[#F5B841]"
-                    />
-                  </div>
+                          {
+                            mode: "classic" as const,
+                            label: "🏆 Классика ТВ (угадавший)",
+                          },
+                        ].map((opt) => {
+                          const active =
+                            (snapshot.settings.turn_mode ?? "by_turns") ===
+                            opt.mode;
+                          return (
+                            <button
+                              key={opt.mode}
+                              type="button"
+                              onClick={() =>
+                                sendAction({
+                                  type: "update_settings",
+                                  settings: { turn_mode: opt.mode },
+                                })
+                              }
+                              className={`min-h-[40px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
+                                active
+                                  ? "border-[#F5B841]/70 bg-[#F5B841]/15 text-[#F5B841]"
+                                  : "border-white/[0.08] bg-[#10172A] text-slate-300 hover:text-white"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Reading Speed */}
+                    <div>
+                      <div className="typo-label mb-1.5 flex items-center gap-1.5 text-slate-400">
+                        <Clock className="h-3.5 w-3.5 text-[#F5B841]" />
+                        Скорость чтения вопроса
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                        {[
+                          { wpm: 80, label: "80 сл/м" },
+                          { wpm: 105, label: "105 сл/м" },
+                          { wpm: 145, label: "145 сл/м" },
+                          { wpm: 600, label: "Сразу весь" },
+                        ].map((opt) => {
+                          const active =
+                            snapshot.settings.reading_wpm === opt.wpm;
+                          return (
+                            <button
+                              key={opt.wpm}
+                              type="button"
+                              onClick={() =>
+                                sendAction({
+                                  type: "update_settings",
+                                  settings: { reading_wpm: opt.wpm },
+                                })
+                              }
+                              className={`min-h-[38px] cursor-pointer rounded-xl border px-2.5 text-xs font-bold transition ${
+                                active
+                                  ? "border-[#F5B841] bg-[#F5B841] text-[#05070E]"
+                                  : "border-white/[0.08] bg-[#10172A] text-slate-300 hover:text-white"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                      <span>Показ ответа</span>
-                      <span className="font-mono text-[#F5B841] tabular-nums">
-                        {snapshot.settings.reveal_time_sec}с
-                      </span>
+                    {/* Sliders */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
+                          <span>На ответ</span>
+                          <span className="font-mono text-[#F5B841] tabular-nums">
+                            {snapshot.settings.answer_time_sec}с
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={10}
+                          max={60}
+                          step={5}
+                          value={snapshot.settings.answer_time_sec}
+                          onChange={(e) =>
+                            sendAction({
+                              type: "update_settings",
+                              settings: {
+                                answer_time_sec: Number(e.target.value),
+                              },
+                            })
+                          }
+                          aria-label="Время на ответ команды"
+                          className="h-2 w-full cursor-pointer accent-[#F5B841]"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
+                          <span>Окно Жмяк</span>
+                          <span className="font-mono text-[#F5B841] tabular-nums">
+                            {snapshot.settings.buzz_window_sec}с
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={5}
+                          max={20}
+                          step={1}
+                          value={snapshot.settings.buzz_window_sec}
+                          onChange={(e) =>
+                            sendAction({
+                              type: "update_settings",
+                              settings: {
+                                buzz_window_sec: Number(e.target.value),
+                              },
+                            })
+                          }
+                          aria-label="Окно нажатия кнопки Жмяк"
+                          className="h-2 w-full cursor-pointer accent-[#F5B841]"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
+                          <span>Показ ответа</span>
+                          <span className="font-mono text-[#F5B841] tabular-nums">
+                            {snapshot.settings.reveal_time_sec}с
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={5}
+                          max={15}
+                          step={1}
+                          value={snapshot.settings.reveal_time_sec}
+                          onChange={(e) =>
+                            sendAction({
+                              type: "update_settings",
+                              settings: {
+                                reveal_time_sec: Number(e.target.value),
+                              },
+                            })
+                          }
+                          aria-label="Время показа правильного ответа"
+                          className="h-2 w-full cursor-pointer accent-[#F5B841]"
+                        />
+                      </div>
                     </div>
-                    <input
-                      type="range"
-                      min={5}
-                      max={15}
-                      step={1}
-                      value={snapshot.settings.reveal_time_sec}
-                      onChange={(e) =>
-                        sendAction({
-                          type: "update_settings",
-                          settings: {
-                            reveal_time_sec: Number(e.target.value),
-                          },
-                        })
-                      }
-                      aria-label="Время показа правильного ответа"
-                      className="h-2 w-full cursor-pointer accent-[#F5B841]"
-                    />
-                  </div>
-                </div>
+                  </>
+                )}
 
                 {/* Empty Teams Warning */}
                 {emptyTeams.length > 0 && (

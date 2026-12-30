@@ -39,11 +39,13 @@ export function TeamSidebarAndChat({ snapshot }: TeamPodiumProps) {
     : undefined;
 
   const podiumGridClass =
-    snapshot.teams.length <= 2
-      ? "grid-cols-2"
-      : snapshot.teams.length === 3
-        ? "grid-cols-2 sm:grid-cols-3"
-        : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
+    snapshot.teams.length <= 1
+      ? "grid-cols-1"
+      : snapshot.teams.length === 2
+        ? "grid-cols-2"
+        : snapshot.teams.length === 3
+          ? "grid-cols-2 sm:grid-cols-3"
+          : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
 
   if (snapshot.teams.length === 0) return null;
 
@@ -340,7 +342,7 @@ export function TeamChatDock({
                   setLastReadLen(snapshot.your_team_chat.length);
                   setChatOpen(false);
                 }}
-                className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+                className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm"
               >
                 <motion.aside
                   initial={{ x: "100%" }}
@@ -348,7 +350,7 @@ export function TeamChatDock({
                   exit={{ x: "100%" }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   onClick={(e) => e.stopPropagation()}
-                  className="flex h-[100dvh] w-full max-w-[400px] flex-col border-l border-white/[0.08] bg-[#05070E] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
+                  className="flex h-[100dvh] w-full max-w-[400px] flex-col border-l border-white/[0.1] bg-[#060913] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
                 >
                   <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#0B101E] px-4 py-3">
                     <div className="flex items-center gap-2">

@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import re
+import tempfile
 import urllib.parse
 import uuid
 import xml.etree.ElementTree as ET
@@ -31,7 +32,8 @@ logger = logging.getLogger(__name__)
 SIQ_MEDIA_DIR = Path("data/siq_media")
 SIQ_CACHE_DIR = Path("data/siq_cache")
 
-MAX_SIQ_DOWNLOAD_BYTES = 90 * 1024 * 1024  # 90 MB
+MAX_SIQ_DOWNLOAD_BYTES = 300 * 1024 * 1024  # 300 MB (streamed on disk)
+MAX_SIQ_MEDIA_DISK_BYTES = 1_200 * 1024 * 1024  # 1.2 GB disk cache cap
 
 _ARTICLE_RE = re.compile(r"<article\b[^>]*>(.*?)</article>", re.DOTALL | re.IGNORECASE)
 _PKG_ID_RE = re.compile(r'href="/packages/(\d+)"', re.IGNORECASE)
@@ -402,10 +404,32 @@ def _extract_question_type(q_el: ET.Element) -> QuestionType:
     return "standard"
 
 
-def parse_siq_bytes(raw_bytes: bytes, source_label: str = "pack.siq") -> GamePack:
-    """Parse a .siq archive (SI v4 or SI v5 XML) into a GamePack with disk-backed media."""
+def _prune_siq_media_if_needed() -> None:
+    """Keep extracted .siq media directory under MAX_SIQ_MEDIA_DISK_BYTES."""
+    if not SIQ_MEDIA_DIR.is_dir():
+        return
     try:
-        zf = zipfile.ZipFile(io.BytesIO(raw_bytes))
+        bins = list(SIQ_MEDIA_DIR.glob("*.bin"))
+        total = sum(p.stat().st_size for p in bins)
+        if total <= MAX_SIQ_MEDIA_DISK_BYTES:
+            return
+        bins.sort(key=lambda p: p.stat().st_mtime)
+        for p in bins:
+            if total <= int(MAX_SIQ_MEDIA_DISK_BYTES * 0.8):
+                break
+            sz = p.stat().st_size
+            p.unlink(missing_ok=True)
+            p.with_suffix(".meta").unlink(missing_ok=True)
+            total -= sz
+    except Exception:
+        pass
+
+
+def parse_siq_file(archive_path: Path | io.BytesIO, source_label: str = "pack.siq") -> GamePack:
+    """Parse a .siq archive from disk path or BytesIO into a GamePack with disk-backed media."""
+    _prune_siq_media_if_needed()
+    try:
+        zf = zipfile.ZipFile(archive_path)
     except zipfile.BadZipFile as exc:
         raise ValueError("Файл не является корректным .siq (ZIP) архивом.") from exc
 
@@ -535,8 +559,13 @@ def parse_siq_bytes(raw_bytes: bytes, source_label: str = "pack.siq") -> GamePac
     )
 
 
+def parse_siq_bytes(raw_bytes: bytes, source_label: str = "pack.siq") -> GamePack:
+    """Parse an in-memory .siq archive (SI v4 or SI v5 XML) into a GamePack."""
+    return parse_siq_file(io.BytesIO(raw_bytes), source_label=source_label)
+
+
 async def load_or_download_sibrowser_pack(package_id: int) -> GamePack:
-    """Load a parsed sibrowser.ru pack from disk cache or download & parse it."""
+    """Load a parsed sibrowser.ru pack from disk cache or stream & parse it from disk."""
     SIQ_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_path = SIQ_CACHE_DIR / f"{package_id}.json"
     if cache_path.is_file():
@@ -546,22 +575,32 @@ async def load_or_download_sibrowser_pack(package_id: int) -> GamePack:
             pass
 
     url = f"https://www.sibrowser.ru/packages/{package_id}/direct_download"
-    buf = io.BytesIO()
     total = 0
-    async with httpx.AsyncClient(
-        timeout=60.0,
-        follow_redirects=True,
-        headers={"User-Agent": "SvoyaIgraNeuroPack/1.0"},
-    ) as client:
-        async with client.stream("GET", url) as resp:
-            resp.raise_for_status()
-            async for chunk in resp.aiter_bytes(chunk_size=65536):
-                total += len(chunk)
-                if total > MAX_SIQ_DOWNLOAD_BYTES:
-                    raise ValueError("Файл .siq превышает максимально допустимый размер 90 МБ.")
-                buf.write(chunk)
+    tmp_dl = tempfile.NamedTemporaryFile(
+        dir=SIQ_CACHE_DIR, prefix=f"_dl_{package_id}_", suffix=".siq", delete=False
+    )
+    tmp_dl_path = Path(tmp_dl.name)
+    try:
+        with tmp_dl:
+            async with httpx.AsyncClient(
+                timeout=120.0,
+                follow_redirects=True,
+                headers={"User-Agent": "SvoyaIgraNeuroPack/1.0"},
+            ) as client:
+                async with client.stream("GET", url) as resp:
+                    resp.raise_for_status()
+                    async for chunk in resp.aiter_bytes(chunk_size=131072):
+                        total += len(chunk)
+                        if total > MAX_SIQ_DOWNLOAD_BYTES:
+                            raise ValueError(
+                                "Файл .siq превышает максимально допустимый размер 300 МБ."
+                            )
+                        tmp_dl.write(chunk)
 
-    pack = parse_siq_bytes(buf.getvalue(), source_label=f"sibrowser_{package_id}.siq")
+        pack = parse_siq_file(tmp_dl_path, source_label=f"sibrowser_{package_id}.siq")
+    finally:
+        tmp_dl_path.unlink(missing_ok=True)
+
     tmp_path = SIQ_CACHE_DIR / f".{package_id}.{uuid.uuid4().hex[:6]}.tmp"
     tmp_path.write_text(pack.model_dump_json(indent=2), encoding="utf-8")
     tmp_path.replace(cache_path)

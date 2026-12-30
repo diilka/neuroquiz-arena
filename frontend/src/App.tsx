@@ -6,7 +6,6 @@ import {
   LogOut,
   Pause,
   QrCode,
-  Tv,
   Volume2,
   VolumeX,
   Wifi,
@@ -29,6 +28,7 @@ import {
   ShinyText,
   StudioErrorBoundary,
 } from "./components/reactbits";
+import { StudioLogo } from "./components/StudioLogo";
 
 function getPhaseTitle(phase: string, roundNumber: number): string {
   if (phase.startsWith("FINAL_")) return "Финал";
@@ -205,7 +205,7 @@ export function App() {
       className="relative min-h-[100dvh] bg-[#05070E] text-slate-100"
     >
       <AuroraBackground />
-      <Toaster richColors position="top-center" theme="dark" />
+      <Toaster richColors position="top-right" offset={{ top: 64 }} theme="dark" />
 
       <div className="relative z-10 min-h-[100dvh]">
         {isLobbyPhase ? (
@@ -233,19 +233,17 @@ export function App() {
             {/* Monolithic Compact Studio Header */}
             <header className="sticky top-0 z-30 shrink-0 border-b border-white/[0.08] bg-[#080C17]/85 backdrop-blur-md pt-[env(safe-area-inset-top)]">
               <div className="mx-auto flex min-h-13 max-w-[1680px] items-center justify-between gap-2 px-3 py-1.5 sm:h-14 sm:px-6 sm:py-0">
-                {/* Left: Studio Icon, Game Title & Phase Badge */}
+                {/* Left: Studio Logo, Game Title & Phase Badge */}
                 <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#F5B841]/35 bg-[#F5B841]/10 text-[#F5B841]">
-                    <Tv className="h-4 w-4" />
-                  </div>
+                  <StudioLogo size={32} className="shrink-0" />
                   <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-                    <h1 className="truncate text-sm font-extrabold tracking-tight sm:text-base">
+                    <h1 className="hidden min-w-0 truncate text-sm font-extrabold tracking-tight sm:block sm:text-base">
                       <ShinyText
-                        text={snapshot.pack_title || "Своя Игра: НейроПак"}
+                        text={snapshot.pack_title || "NeuroQuiz Arena"}
                         speed={5}
                       />
                     </h1>
-                    <span className="typo-label shrink-0 rounded-xl border border-[#F5B841]/35 bg-[#F5B841]/10 px-2 py-0.5 text-[11px] text-[#F5B841] sm:px-2.5 sm:py-1">
+                    <span className="typo-label shrink-0 whitespace-nowrap rounded-xl border border-[#F5B841]/35 bg-[#F5B841]/10 px-2.5 py-1 text-[11px] text-[#F5B841]">
                       {getPhaseTitle(snapshot.phase, snapshot.round_number)}
                     </span>
                   </div>
